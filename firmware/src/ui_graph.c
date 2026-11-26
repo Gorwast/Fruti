@@ -10,6 +10,18 @@
 #define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
 #define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
+static void lcd_fill_bg(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    uint32_t r;
+    if (!w || !h)
+        return;
+    if (ux.style != ST_AERO || ux.bw || ux.bg_top == ux.bg_bot) {
+        lcd_fill(x, y, w, h, T_BG);
+        return;
+    }
+    for (r = 0; r < h && y + r < 240u; r++)
+        lcd_fill(x, y + r, w, 1, aero_sky[y + r]);
+}
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
 #include "ui_fm6op.c"                                /* EDIT > OPERATOR, OP ENV, OPERATOR 2: FM6's operators (their charts below) */
@@ -1232,7 +1244,7 @@ static uint32_t graph_signature(void)
 #if FELUCCA_SLICE
     if (pg->graph == GR_SLICES && slice_page_ok()) h ^= slice_sig();
 #endif
-    if (pg->scope == SC_ENGINE && (ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL || t->eng_req % NENGINES == ENGI_FM6 ||
+    if (pg->scope == SC_ENGINE && (t->eng_req % NENGINES == 7u || t->eng_req % NENGINES == ENGI_FM6 ||
                                    (FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL)))
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
     if ((pg->scope == SC_ENGINE || fop_page(pg->graph)) && t->eng_req % NENGINES == ENGI_FM6)   /* the patch (PAT's algorithm,
@@ -1664,7 +1676,7 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
 {
     int32_t gw = CARD_W - 10, m = ts.meter[c] * gw / (TS_MH - 2), fx = (int32_t)lvl * gw / 127;
     uint16_t vc = mute ? T_DIM : T_THEME;
-    cv_begin(CARD_W, LG_H_GRAPH, T_BG);
+    cv_begin_y(CARD_W, LG_H_GRAPH, T_BG, LG_Y_GRAPH);
     cv_rrect(0, 0, CARD_W, LG_H_GRAPH, 5, T_SURF, T_BG);
     cv_icon_on(4, 4, 16, trk_icon(c, sel), lit ? (sel ? T_TEXT : T_ACCENT) : sel ? T_ACCENT : T_MID, T_SURF);
     if (st)
@@ -1680,8 +1692,11 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
         cv_keycap(5, 22 + AF_S_CAP_Y + HALF_UP(AF_S_CAP_H - KC_H), KC_MUTE, hot == 4u ? T_ACCENT : T_KEY, T_INK, T_SURF);
     else
         cv_free_text(5, 22, &AF_S, b, mute ? T_DIM : sel ? T_TEXT : T_MID, T_SURF, CARD_W - 10);
-    cv_rrect(5, TSS_GY, gw, 3, 1, ux.style ? T_LINE : T_BG, T_SURF);
-    cv_rrect(5, TSS_GY, fx < 3 ? 3 : fx, 3, 1, hot == 1u ? T_ACCENT : vc, T_BG);
+    {
+        uint16_t trk_c = ux.style == ST_LINE ? T_LINE : ux.style == ST_AERO && ux.light ? T_RAISE : T_BG;
+        cv_rrect(5, TSS_GY, gw, 3, 1, trk_c, T_SURF);
+        cv_rrect(5, TSS_GY, fx < 3 ? 3 : fx, 3, 1, hot == 1u ? T_ACCENT : vc, trk_c);
+    }
     cv_rrect(5, TSS_MY, gw, 3, 1, T_RAISE, T_SURF);
     if (m)
         cv_rrect(5, TSS_MY, m < 3 ? 3 : m, 3, 1, T_MID, T_RAISE);
@@ -1721,7 +1736,7 @@ static void draw_tracks(void)
             track_strip(c, sel, st, mute, arm, hot, lvl, b, lit);
             continue;
         }
-        cv_begin(CARD_W, H_GRAPH, T_BG);
+        cv_begin_y(CARD_W, H_GRAPH, T_BG, Y_GRAPH);
         cv_rrect(0, 0, CARD_W, H_GRAPH, 5, T_SURF, T_BG);
         cv_icon_on(4, 5, 16, trk_icon(c, sel), lit ? (sel ? T_TEXT : T_ACCENT) : sel ? T_ACCENT : T_MID, T_SURF);
         if (st)
@@ -1829,17 +1844,19 @@ static void home_track_row(uint32_t c)
     sig = str_hash(1u + sel + mute * 2u + large * 4u + t->eng_req * 8u, b) + steps_hash(t) * 31u + pg * 7919u +
           ph * 104729u + len * 1299709u + lit * 15485863u;   /* (1.5.5: MIDI IN lights the cushion) */
     if (!ui.force && sig == ts.col[c]) {
-        if (m != ts.meter[c]) {                      /* the meter alone: its slot */
+        if (m == ts.meter[c])
+            return;
+        if (ux.style != ST_AERO || ux.bw) {          /* the meter alone: its slot */
             ts.meter[c] = (uint8_t)m;
             cv_begin(4, TR_MH, bg);
             tr_meter(0, 0, c, cs, sel ? T_INK : T_MID, bg);
             cv_blit(3 + TR_MX, (uint32_t)(y + TR_MY));
+            return;
         }
-        return;
     }
     ts.col[c] = sig;
     ts.meter[c] = (uint8_t)m;
-    cv_begin(TR_W, TR_H, T_BG);
+    cv_begin_y(TR_W, TR_H, T_BG, y);
     cv_rrect(0, 0, TR_W, TR_H, 5, bg, T_BG);
     cv_icon_mid(4, TR_H / 2, 16, trk_icon(c, 1), lit ? (sel ? half : T_ACCENT) : sel ? T_INK : mute ? T_DIM : T_MID, bg);
     if (mute) {                                      /* MUTE: its badge at the name line's end */
@@ -1897,29 +1914,37 @@ static void draw_home_tracks(void)
 {
     uint32_t c;
     if (ui.force) {                                  /* the BG round the rows only, they cover the rest (#181) */
-        lcd_fill(0, Y_GRAPH, 3, H_GRAPH, T_BG);
-        lcd_fill(3 + TR_W, Y_GRAPH, 240 - 3 - TR_W, H_GRAPH, T_BG);
+        lcd_fill_bg(0, Y_GRAPH, 3, H_GRAPH);
+        lcd_fill_bg(3 + TR_W, Y_GRAPH, 240 - 3 - TR_W, H_GRAPH);
         for (c = 0; c < NTRK; c++)
             ts.meter[c] = 0;
         for (c = 1; c < NTRK; c++) {                 /* the 2 rows between two rows; LINE: a rule on the first */
             uint32_t y = (uint32_t)(Y_GRAPH + (int32_t)c * TR_PITCH - 2);
-            if (ux.style) {
+            if (ux.style == ST_LINE) {
                 lcd_fill(3, y, TR_W, 1, T_RULE);
                 GFX_HOOK_RULE(3, y, TR_W, 1);
             }
-            lcd_fill(3, ux.style ? y + 1u : y, TR_W, ux.style ? 1u : 2u, T_BG);
+            lcd_fill_bg(3, ux.style == ST_LINE ? y + 1u : y, TR_W, ux.style == ST_LINE ? 1u : 2u);
         }
     }
     for (c = 0; c < NTRK; c++)
         home_track_row(c);
 }
-/* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
- * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
+/* oscilloscope of the output, triggered on a rising zero crossing: in ST_AERO, a liquid-wave translucent aqua fill
+ * beneath the trace plus audio-reactive drifting glossy bubbles (paused when ANIM OFF); in FLAT/LINE/MONO, the clean
+ * RAISE centre line and 2 px trace */
 static void graph_scope(uint16_t c)
 {
     static int16_t snap[SCOPE_N] __attribute__((section(".pool")));
+    static uint32_t bub_phase, bub_last_f;
+    static const int8_t SWAY[16] = {0, 2, 3, 4, 4, 4, 3, 2, 0, -2, -3, -4, -4, -4, -3, -2};
+    static const uint8_t BX[7] = {24, 58, 92, 126, 158, 188, 214};
+    static const uint8_t BR[7] = {5, 7, 4, 8, 5, 6, 4};
+    static const uint8_t BS[7] = {2, 1, 3, 1, 2, 2, 3};
+    static const uint8_t BO[7] = {12, 48, 84, 22, 66, 98, 38};
     uint32_t w = scope_w, i, trig = 0;
-    int32_t cy = (int32_t)cv_h / 2, py = cy, x, peak = 1500, a = cv_h == H_GRAPH ? 46 : cy - 6;   /* (LARGE: the strip) */
+    int32_t cy = (int32_t)cv_h / 2, py = cy, x, peak = 1500, a = cv_h == H_GRAPH ? 44 : cy - 6;   /* (LARGE: the strip) */
+    uint8_t ys[PANEL_W];
     for (i = 0; i < SCOPE_N; i++) {
         snap[i] = scope_buf[(w + i) & (SCOPE_N - 1u)];
         if (snap[i] > peak)
@@ -1932,9 +1957,52 @@ static void graph_scope(uint16_t c)
             trig = i;
             break;
         }
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
     for (x = 0; x < PANEL_W; x++) {
         int32_t y = cy - snap[trig + (uint32_t)x] * a / peak;    /* auto-scaled */
+        if (y < 4) y = 4;
+        if (y > (int32_t)cv_h - 5) y = (int32_t)cv_h - 5;
+        ys[x] = (uint8_t)y;
+    }
+    if (ux.style == ST_AERO && !ux.bw) {
+        int32_t bot = (int32_t)cv_h - 4;
+        uint16_t wcol = ux_mix(c, ux.light ? (ux.mono ? ux_gray(31) : RGB(255, 255, 255)) : c, ux.light ? 16 : 0);
+        uint16_t hi = ux.mono ? ux_gray(31) : RGB(255, 255, 255);
+        int32_t y;
+        for (x = 0; x < PANEL_W; x++) {                 /* translucent aqua liquid fill beneath the waveform */
+            int32_t y0 = ys[x], sx = PANEL_X0 + x, span = bot - y0;
+            if (y0 > 4)
+                cv_pset_a(sx, y0 - 1, hi, ux.light ? 72u : 46u);
+            if (span < 1)
+                span = 1;
+            for (y = y0; y < bot; y++) {
+                uint32_t al = (uint32_t)(54 - (y - y0) * 38 / span);
+                cv_pset_a(sx, y, wcol, al);
+            }
+        }
+        for (x = 0; x < PANEL_W; x++)                   /* subtle translucent horizon centre line */
+            cv_pset_a(PANEL_X0 + x, cy, T_RAISE, 110u);
+        if (cv_h >= H_GRAPH) {                          /* drifting glossy bubbles (paused on ANIM OFF) */
+            uint32_t boost = peak > 5500 ? 1u : 0u;
+            uint32_t span = cv_h - 18u;
+            if (ui.frame != bub_last_f) {
+                bub_last_f = ui.frame;
+                if (!(ui_prefs & PREF_ANIM_OFF))
+                    bub_phase += 1u + boost;
+            }
+            for (i = 0; i < 7u; i++) {
+                int32_t bx = (int32_t)BX[i] + SWAY[((bub_phase >> 1) + i * 3u) & 15u];
+                int32_t by = (int32_t)(cv_h - 9u - ((bub_phase * BS[i] + BO[i]) % span));
+                int32_t rad = (int32_t)BR[i] + (int32_t)(boost && (i & 1u));
+                uint16_t bcol = (i & 1u) ? T_ACCENT : c;
+                uint32_t bal = (i & 1u) ? (boost ? 132u : 108u) : (boost ? 124u : 98u);
+                cv_aero_orb(bx, by, rad, bcol, bal);
+            }
+        }
+    } else {
+        cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
+    }
+    for (x = 0; x < PANEL_W; x++) {
+        int32_t y = ys[x];
         if (x)
             cv_line_t(PANEL_X0 - 1 + x, py, PANEL_X0 + x, y, c, 2);
         py = y;
@@ -2249,7 +2317,7 @@ static void draw_graph(void)
     if (!ui.force && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
-    cv_begin(240, graph_h(), T_BG);
+    cv_begin_y(240, graph_h(), T_BG, (int32_t)graph_y());
     cv_rrect(3, 0, 234, graph_h(), 5, T_SURF, T_BG);   /* the panel (MENU > LARGE: the strip) */
     cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
     cv_oy = GOY;                                     /* graphs on a 100 px scale */
@@ -2344,7 +2412,7 @@ static void draw_graph(void)
             if (fop_ok()) graph_fm6env(t, c);
             break;
         default:
-            if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL) graph_wheel(t, c);
+            if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == 7u) graph_wheel(t, c);
             else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && sample_wave.ready) graph_sample(c);
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6) graph_fm6(t, c, 6u);   /* EDIT 1 and 2 */
 #if FELUCCA_FM4

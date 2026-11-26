@@ -20,7 +20,7 @@ typedef struct {
     uint8_t psh;                        /* log2 of the phases per glyph: g[i << psh] .. g[(i << psh) + phases - 1] */
     const uint8_t *hc;                  /* data's Huffman code (cv_alpha_hc), 0 = 2 px per byte (cv_alpha) */
 } aafont_t;
-typedef struct { const char *name; uint16_t c1, c2, c3, primary, secondary; } ui_pal_t;
+typedef struct { const char *name; uint16_t c1, c2, c3, primary, secondary, bg_top, bg_bot; } ui_pal_t;
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
 #include "ui_palettes.h"
@@ -85,15 +85,20 @@ static struct {
     uint16_t pal[5];             /* the five as stored: color1 color2 color3 primary secondary (the editor shows them) */
     uint16_t bg, surf, text, theme, accent;
     uint16_t mid, dim, line, sel, tint, ink, rec, raise, key, lane, grid, ok;
-    uint8_t light, mono;
-    uint8_t style;               /* MENU > STYLE (ui.c style_apply): ST_FLAT, ST_LINE */
+    uint16_t bg_top, bg_bot;     /* ST_AERO: vertical sky/aurora backdrop stops (top -> bottom) */
+    uint16_t glass_hi, glass_mid, glass_lo, glass_bot, glass_rim, glass_shd;   /* ST_AERO: frosted glass card tones */
+    uint8_t light, mono, bw;
+    uint8_t style;               /* MENU > STYLE (ui.c style_apply): ST_AERO, ST_FLAT, ST_LINE */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
-/* STYLE: FLAT, the filled SURF cards and panels; LINE, no SURF (it is BG) and 1 px T_RULE dividers between the
- * areas instead (ui_draw.c draw_frame). (1.0.2: PIXEL, LINE un-antialiased, retired; a saved PIXEL reads as LINE.)
- * Selections, accents, keys and gauges keep their fills in every style */
-#define ST_FLAT 0u
-#define ST_LINE 1u
+static uint16_t aero_sky[240];   /* ST_AERO: precomputed 240-row backdrop gradient (480 B) */
+static int32_t cv_sy = -1;       /* absolute screen y of current canvas (-1 = flat cv_bg) */
+static uint8_t cv_over = 1;      /* 1 = blend alpha over existing canvas pixels in ST_AERO */
+/* STYLE: AERO (default), glossy frosted-glass cards & Aqua gel bars over a sky/aurora gradient; FLAT, clean solid
+ * SURF cards; LINE, no SURF (it is BG) and 1 px T_RULE dividers between the areas instead (ui_draw.c draw_frame). */
+#define ST_AERO 0u
+#define ST_FLAT 1u
+#define ST_LINE 2u
 #define T_RULE ux.dim            /* LINE: the dividers (DIM: visible on NIGHT, GREY, MONO and PAPER, quieter than labels) */
 #define T_BG ux.bg               /* background */
 #define T_SURF ux.surf           /* dialogs, menu rows, mixer strips */
@@ -116,12 +121,13 @@ static struct {
 #define NPALETTES UI_NPALETTES
 
 static inline uint16_t ux_gray(uint32_t x5) { return (uint16_t)((x5 << 11) | (x5 << 6) | x5); }
-/* a + (b - a) * pct / 100 per channel, rounded; GREY on the red channel, so it stays gray */
+static inline int ux_is_gray(uint16_t c) { return (c >> 11) == (c & 31u) && ((c >> 5) & 63u) == (c >> 11) * 2u; }
+/* a + (b - a) * pct / 100 per channel, rounded; GREY on the red channel when both are gray, so it stays gray */
 static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
     uint32_t out = 0, k;
-    if (ux.mono) {
+    if (ux.mono && ux_is_gray(a) && ux_is_gray(b)) {
         int32_t x = a >> 11, d = ((b >> 11) - x) * pct;
         return ux_gray((uint32_t)(x + (d + (d >= 0 ? 50 : -50)) / 100));
     }
@@ -139,7 +145,7 @@ static uint32_t ux_luma(uint16_t c)        /* 0..255 */
 /* 1.6 (#244): a palette of the user's, the 11th (index NPALETTES, "CUSTOM"): the same five stored colours, the rest
  * derived as for every palette, set from the editor (ui.c cpal_*; settings: favorites.factory[15][0..9, 12]). Not GREY
  * (no gray ramps) and not MONO: the channels blend as they are */
-static ui_pal_t ux_cust = {"CUSTOM", 0x0841, 0xFFDF, 0xEF5D, UI_REC_DARK, 0xFD20};
+static ui_pal_t ux_cust = {"CUSTOM", 0x0841, 0xFFDF, 0xEF5D, UI_REC_DARK, 0xFD20, 0x0841, 0x0841};
 /* the five colours as stored (RGB565, 16 bits little endian each: color1 color2 color3 primary secondary) */
 static void palette_custom_load(const uint8_t *b)
 {
@@ -148,36 +154,71 @@ static void palette_custom_load(const uint8_t *b)
     ux_cust.c3 = (uint16_t)(b[4] | b[5] << 8);
     ux_cust.primary = (uint16_t)(b[6] | b[7] << 8);
     ux_cust.secondary = (uint16_t)(b[8] | b[9] << 8);
+    ux_cust.bg_top = ux_cust.c1;
+    ux_cust.bg_bot = ux_cust.c1;
 }
 
 static void palette_set(uint32_t i)
 {
     int cust = i == NPALETTES;
     const ui_pal_t *p = cust ? &ux_cust : &UI_PALETTES[i % NPALETTES];
-    uint16_t surf;
+    uint16_t surf, mid_sky;
+    uint32_t y;
     i %= NPALETTES;
     ux.mono = !cust && i == UI_GREY_INDEX;
+    ux.bw = !cust && i == UI_BW_INDEX;
     ux.pal[0] = p->c1; ux.pal[1] = p->c2; ux.pal[2] = p->c3; ux.pal[3] = p->primary; ux.pal[4] = p->secondary;
     ux.bg = p->c1; ux.text = p->c3; ux.theme = p->c2; ux.accent = p->secondary; ux.rec = p->primary;
-    ux.mono = !cust && i == UI_GREY_INDEX;
     ux.mid = ux_mix(ux.bg, ux.text, UI_MID_PCT);
     ux.dim = ux_mix(ux.bg, ux.text, UI_DIM_PCT);
     ux.line = ux_mix(ux.bg, ux.text, UI_LINE_PCT);
     ux.sel = ux_mix(ux.bg, ux.theme, UI_SEL_PCT);
     ux.tint = ux_mix(ux.bg, ux.theme, UI_TINT_PCT);
     ux.ink = ux.bg;
-    surf = !cust && i == UI_BW_INDEX ? ux.bg : ux_mix(ux.bg, ux.theme, UI_SURF_PCT);   /* the card colour (MONO: black) */
-    ux.surf = ux.style ? ux.bg : surf;
+    surf = ux.bw ? ux.bg : ux_mix(ux.bg, ux.theme, UI_SURF_PCT);   /* the card colour (MONO: black) */
+    ux.surf = ux.style == ST_LINE ? ux.bg : surf;
     ux.raise = ux_mix(surf, ux.text, UI_RAISE_PCT);
     ux.key = ux_mix(ux.bg, ux.text, UI_KEY_PCT);
     ux.lane = ux_mix(ux.surf, ux.theme, 10);
     ux.grid = ux_mix(ux.surf, ux.text, 6);
     ux.light = ux_luma(ux.bg) > 128u;
     ux.ok = ux.light ? UI_OK_LIGHT : UI_OK_DARK;
-    if (!cust && i == UI_BW_INDEX) {             /* MONO: black and white, set, not blended (tools/gen_ui_palettes.py) */
+    if (ux.bw) {                                 /* MONO: black and white, set, not blended (tools/gen_ui_palettes.py) */
         ux.mid = ux.sel = ux.key = p->c3;        /* a selection, a keycap: white, its INK black */
         ux.dim = ux.line = ux.raise = ux.lane = UI_BW_GREY;   /* the one grey: inactive, tracks, wells */
         ux.tint = ux.grid = p->c1;
+    }
+    /* ST_AERO: sky/aurora backdrop gradient and frosted-glass card stops */
+    if (cust) {
+        ux.bg_top = ux_mix(ux.bg, ux.theme, ux.light ? 22 : 16);
+        ux.bg_bot = ux.bg;
+    } else {
+        ux.bg_top = p->bg_top;
+        ux.bg_bot = p->bg_bot;
+    }
+    mid_sky = ux_mix(ux.bg_top, ux.bg_bot, 56);
+    for (y = 0; y < 240u; y++) {
+        if (ux.bg_top == ux.bg_bot || ux.bw)
+            aero_sky[y] = ux.bg;
+        else if (y < 120u)
+            aero_sky[y] = ux_mix(ux.bg_top, mid_sky, (int32_t)(y * 100u / 120u));
+        else
+            aero_sky[y] = ux_mix(mid_sky, ux.bg_bot, (int32_t)((y - 120u) * 100u / 119u));
+    }
+    if (ux.light) {
+        ux.glass_hi = RGB(255, 255, 255);
+        ux.glass_mid = ux_mix(RGB(255, 255, 255), surf, 28);
+        ux.glass_lo = ux_mix(RGB(255, 255, 255), surf, 62);
+        ux.glass_bot = ux_mix(RGB(255, 255, 255), surf, 40);
+        ux.glass_rim = ux_mix(ux.bg, ux.theme, 34);
+        ux.glass_shd = ux_mix(ux.bg, ux.theme, 48);
+    } else {
+        ux.glass_hi = ux_mix(surf, ux.text, ux.mono ? 16 : 22);
+        ux.glass_mid = ux_mix(surf, ux.text, ux.mono ? 8 : 10);
+        ux.glass_lo = ux_mix(ux.bg, surf, 80);
+        ux.glass_bot = ux_mix(surf, ux.theme, ux.mono ? 6 : 16);
+        ux.glass_rim = ux_mix(surf, ux.theme, ux.mono ? 26 : 42);
+        ux.glass_shd = ux.bg;
     }
     ux.gen++;                                    /* the text ramps change with the coverage curve */
 }
@@ -186,7 +227,7 @@ static void palette_set(uint32_t i)
 static uint32_t palette_from_stored(uint32_t v)
 {
     if (v >= UI_PAL_TAG && v - UI_PAL_TAG < NPALETTES) return v - UI_PAL_TAG;
-    return v < 20u ? UI_PALETTE_MIGRATE[v] : UI_GREY_INDEX;
+    return v < 20u ? UI_PALETTE_MIGRATE[v] : UI_DEFAULT_INDEX;
 }
 static uint32_t palette_to_stored(uint32_t i) { return UI_PAL_TAG + i % NPALETTES; }
 static int palette_stored_ok(uint32_t v) { return v < 20u || (v >= UI_PAL_TAG && v - UI_PAL_TAG < NPALETTES); }
@@ -194,7 +235,38 @@ static int palette_stored_ok(uint32_t v) { return v < 20u || (v >= UI_PAL_TAG &&
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
 
 /* ------------------------------------------------------------ canvas --- */
-static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
+static inline uint16_t aero_blend_sw(uint16_t dst_sw, uint16_t fg, uint32_t w255)
+{
+    uint16_t bg = swap16(dst_sw);
+    uint32_t out;
+    if (w255 >= 255u)
+        return swap16(fg);
+    if (!w255)
+        return dst_sw;
+    if (ux.mono && ux_is_gray(bg) && ux_is_gray(fg)) {
+        int32_t x = bg >> 11, y = fg >> 11;
+        out = ux_gray((uint32_t)(x + (((y - x) * (int32_t)w255 + 128) >> 8)));
+        return swap16(out);
+    }
+    {
+        int32_t br = bg >> 11, bgc = (bg >> 5) & 63, bb = bg & 31;
+        int32_t fr = fg >> 11, fgc = (fg >> 5) & 63, fb = fg & 31;
+        uint32_t r = (uint32_t)(br + (((fr - br) * (int32_t)w255 + 128) >> 8));
+        uint32_t g = (uint32_t)(bgc + (((fgc - bgc) * (int32_t)w255 + 128) >> 8));
+        uint32_t b = (uint32_t)(bb + (((fb - bb) * (int32_t)w255 + 128) >> 8));
+        out = (r << 11) | (g << 5) | b;
+    }
+    return swap16(out);
+}
+static inline void cv_pset_a(int32_t x, int32_t y, uint16_t c, uint32_t w255)
+{
+    y += cv_oy;
+    if ((uint32_t)x < cv_w && (uint32_t)y < cv_h) {
+        uint16_t *p = &cv_px[(uint32_t)y * cv_w + (uint32_t)x];
+        *p = aero_blend_sw(*p, c, w255);
+    }
+}
+static void cv_begin_y(uint32_t w, uint32_t h, uint16_t bg, int32_t sy)
 {
     uint32_t i, n;
     uint16_t s = swap16(bg);
@@ -207,9 +279,25 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
     cv_cy0 = 0;
     cv_cy1 = (int16_t)h;
     cv_bg = bg;
+    cv_sy = sy;
+    if (ux.style == ST_AERO && !ux.bw && bg == T_BG && sy >= 0 && ux.bg_top != ux.bg_bot) {
+        uint32_t r;
+        for (r = 0; r < h; r++) {
+            uint32_t rowy = (uint32_t)(sy + (int32_t)r);
+            uint16_t rs = swap16(aero_sky[rowy < 240u ? rowy : 239u]);
+            uint16_t *dst = cv_px + r * w;
+            for (i = 0; i < w; i++)
+                dst[i] = rs;
+        }
+        return;
+    }
     n = w * h;
     for (i = 0; i < n; i++)
         cv_px[i] = s;
+}
+static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
+{
+    cv_begin_y(w, h, bg, -1);
 }
 
 static void cv_blit(uint32_t x, uint32_t y)
@@ -307,16 +395,168 @@ static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
         }
     return (uint32_t)n;
 }
-/* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
- * behind it): the flat look's cards, panels, rows, bars and buttons */
+/* ST_AERO: row colour of a glossy glass card, Aqua gel fill, or bevelled well */
+static uint16_t aero_row_col(uint16_t c, int32_t ry, int32_t h, int kind)
+{
+    int32_t split = (h * 44) / 100;
+    uint16_t hi_w = ux.mono ? ux_gray(31) : RGB(255, 255, 255);
+    if (split < 1)
+        split = 1;
+    if (kind == 1) {                                    /* frosted glass card / panel (T_SURF) */
+        if (ry == 1)
+            return ux.light ? hi_w : ux_mix(ux.glass_hi, ux.text, 24);
+        if (ry < split)
+            return ux_mix(ux.glass_hi, ux.glass_mid, ry * 100 / split);
+        return ux_mix(ux.glass_lo, ux.glass_bot, (ry - split) * 100 / (h > split ? h - split : 1));
+    }
+    if (kind == 2) {                                    /* Aqua gel bar / selection / button / gauge */
+        if (h < 9) {
+            if (ry == 0)
+                return ux_mix(c, hi_w, ux.mono ? 28 : 42);
+            if (ry == h - 1)
+                return ux_mix(c, ux.light ? ux.text : ux.bg, 14);
+            return c;
+        }
+        if (ry == 0)
+            return ux_mix(c, hi_w, ux.mono ? 26 : 36);
+        if (ry == 1)
+            return ux_mix(c, hi_w, ux.light ? 34 : 44);
+        if (ry < split) {
+            int32_t t = ry * 100 / split;
+            int32_t p = ux.light ? (20 - t * 12 / 100) : (32 - t * 20 / 100);
+            return ux_mix(c, hi_w, p);
+        }
+        {
+            int32_t rem = h - split;
+            int32_t t = rem > 1 ? (ry - split) * 100 / (rem - 1) : 0;
+            uint16_t glow = ux.light ? ux.bg : ux.text;
+            return t > 65 ? ux_mix(c, glow, (t - 65) * 16 / 35) : c;
+        }
+    }
+    if (kind == 3) {                                    /* tactile glass well / chip (T_RAISE / T_KEY) */
+        if (ry == 0)
+            return ux_mix(c, hi_w, ux.light ? 28 : 16);
+        if (ry < split)
+            return ux_mix(c, hi_w, ux.light ? 14 : 8);
+        return ux_mix(c, ux.light ? ux.text : ux.bg, 6);
+    }
+    return c;
+}
+/* procedural glossy Frutiger Aero bubble / droplet orb (cx, cy, radius rad, tint col, max alpha a_max 0..255) */
+static void cv_aero_orb(int32_t cx, int32_t cy, int32_t rad, uint16_t col, uint32_t a_max)
+{
+    int32_t dx, dy, r2 = rad * rad;
+    int32_t sx = -rad * 34 / 100, sy = -rad * 36 / 100, sr2 = (rad * rad) / 9 + 2;
+    uint16_t hi = ux.mono ? ux_gray(31) : RGB(255, 255, 255);
+    if (rad < 2)
+        return;
+    for (dy = -rad; dy <= rad; dy++) {
+        int32_t t = (dy + rad) * 100 / (2 * rad);       /* smooth 0 (top) .. 100 (bottom) */
+        uint16_t rim_y = ux_mix(col, hi, 100 - t * (ux.light ? 58 : 38) / 100);
+        uint16_t core_y = t < 48 ? ux_mix(col, hi, (48 - t) * 34 / 48)
+                                 : ux_mix(col, hi, (t - 48) * (ux.light ? 22 : 30) / 52);
+        for (dx = -rad; dx <= rad; dx++) {
+            int32_t d2 = dx * dx + dy * dy;
+            if (d2 > r2)
+                continue;
+            {
+                int32_t hdx = dx - sx, hdy = dy - sy, hd2 = hdx * hdx + hdy * hdy;
+                uint32_t edge = (uint32_t)((r2 - d2) * 255 / (r2 + 1));
+                uint32_t aa = edge < 48u ? edge * 255u / 48u : 255u;
+                uint16_t px = core_y;
+                uint32_t al;
+                if (hd2 < sr2) {                        /* crisp glossy white specular highlight (top-left) */
+                    uint32_t sp = (uint32_t)((sr2 - hd2) * 255 / sr2);
+                    cv_pset_a(cx + dx, cy + dy, core_y, (a_max * 58u / 100u) * aa / 255u);
+                    cv_pset_a(cx + dx, cy + dy, hi, (sp * 240u / 255u) * aa / 255u);
+                    continue;
+                } else if (d2 > r2 * 66 / 100) {        /* smooth luminous glass bubble rim */
+                    px = rim_y;
+                    al = (a_max * 112u / 100u > 255u ? 255u : a_max * 112u / 100u) * aa / 255u;
+                } else {                                /* smooth translucent liquid core with lower caustic */
+                    al = (a_max * 56u / 100u) * aa / 255u;
+                }
+                cv_pset_a(cx + dx, cy + dy, px, al);
+            }
+        }
+    }
+}
+/* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (or existing canvas
+ * pixels in ST_AERO): Aero frosted glass cards, Aqua gel bars, flat panels, rows and buttons */
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
-    int32_t i, j;
+    int32_t i, j, forced = r < 0;
     GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
-    if (r < 0) r = -r;                           /* (-r: rounded in every style: a keycap-like cushion) */
-    else if (ux.style == ST_LINE) r = 0;         /* LINE: square cursors, selections and fills (FLAT: rounded) */
+    if (forced) r = -r;                                   /* (-r: rounded in every style: a keycap-like cushion) */
+    else if (ux.style == ST_LINE) r = 0;                  /* LINE: square cursors, selections and fills */
+    if (ux.style == ST_AERO && !ux.bw && !forced && c == T_SURF && h >= 18 && w >= 24 && r >= 4 && r <= 5)
+        r++;                                              /* Aero: softer pill/glass radius on cards & panels */
     if (r > w / 2) r = w / 2;
     if (r > h / 2) r = h / 2;
+    if (ux.style == ST_AERO && !ux.bw && w >= 3 && h >= 3) {
+        int kind = 0;
+        if (c == T_SURF && h >= 18 && w >= 24)
+            kind = 1;
+        else if ((c == T_THEME || c == T_ACCENT || c == T_SEL || c == T_REC) && w >= 4)
+            kind = 2;
+        else if ((c == T_RAISE || c == T_KEY) && h >= 8 && w >= 12)
+            kind = 3;
+        if (kind) {
+            int rim = kind == 1 || (kind == 3 && h >= 12);
+            uint16_t rtop = kind == 1 ? ux.glass_rim : ux_mix(c, ux.light ? ux.text : ux.bg, 18);
+            uint16_t rbot = kind == 1 ? ux.glass_shd : ux_mix(c, ux.light ? ux.text : ux.bg, 24);
+            for (j = 0; j < h; j++) {
+                int32_t py = y + j + cv_oy;
+                uint16_t rc, sc;
+                int32_t xl = x, xr = x + w;
+                if ((uint32_t)py >= cv_h)
+                    continue;
+                rc = (rim && j == 0) ? rtop : (rim && j == h - 1) ? rbot : aero_row_col(c, j, h, kind);
+                sc = swap16(rc);
+                if (j < r || j >= h - r) {
+                    int32_t cj = j < r ? j : h - 1 - j;
+                    xl = x + r;
+                    xr = x + w - r;
+                    for (i = 0; i < r; i++) {
+                        uint32_t a = rr_cov(r, i, cj);
+                        uint16_t fc = rc;
+                        if (rim && a > 0u) {
+                            int32_t dx = r - i, dy = r - cj;
+                            if (dx * dx + dy * dy >= (r - 1) * (r - 1))
+                                fc = j < h / 2 ? rtop : rbot;
+                        }
+                        if (a >= 16u) {
+                            if ((uint32_t)(x + i) < cv_w) cv_px[(uint32_t)py * cv_w + (uint32_t)(x + i)] = swap16(fc);
+                            if ((uint32_t)(x + w - 1 - i) < cv_w) cv_px[(uint32_t)py * cv_w + (uint32_t)(x + w - 1 - i)] = swap16(fc);
+                        } else if (a > 0u) {
+                            uint32_t w255 = a * 255u / 16u;
+                            uint16_t fb = swap16(ux_mix(under, fc, (int32_t)(a * 100u / 16u)));
+                            if ((uint32_t)(x + i) < cv_w) {
+                                uint16_t *p = &cv_px[(uint32_t)py * cv_w + (uint32_t)(x + i)];
+                                *p = cv_over ? aero_blend_sw(*p, fc, w255) : fb;
+                            }
+                            if ((uint32_t)(x + w - 1 - i) < cv_w) {
+                                uint16_t *p = &cv_px[(uint32_t)py * cv_w + (uint32_t)(x + w - 1 - i)];
+                                *p = cv_over ? aero_blend_sw(*p, fc, w255) : fb;
+                            }
+                        }
+                    }
+                }
+                {
+                    int32_t x0 = xl < 0 ? 0 : xl, x1 = xr > (int32_t)cv_w ? (int32_t)cv_w : xr;
+                    uint16_t *row = cv_px + (uint32_t)py * cv_w;
+                    for (i = x0; i < x1; i++)
+                        row[i] = sc;
+                    if (rim && j >= r && j < h - r) {
+                        uint16_t ec = swap16(j < h / 2 ? rtop : rbot);
+                        if ((uint32_t)x < cv_w) row[x] = ec;
+                        if ((uint32_t)(x + w - 1) < cv_w) row[x + w - 1] = ec;
+                    }
+                }
+            }
+            return;
+        }
+    }
     if (r < 1) {
         cv_rect(x, y, w, h, c);
         return;
@@ -327,11 +567,26 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     for (j = 0; j < r; j++)
         for (i = 0; i < r; i++) {
             uint32_t a = rr_cov(r, i, j);
-            uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
-            cv_pset(x + i, y + j, px);
-            cv_pset(x + w - 1 - i, y + j, px);
-            cv_pset(x + i, y + h - 1 - j, px);
-            cv_pset(x + w - 1 - i, y + h - 1 - j, px);
+            if (ux.style == ST_AERO && !ux.bw && cv_over) {
+                if (a >= 16u) {
+                    cv_pset(x + i, y + j, c);
+                    cv_pset(x + w - 1 - i, y + j, c);
+                    cv_pset(x + i, y + h - 1 - j, c);
+                    cv_pset(x + w - 1 - i, y + h - 1 - j, c);
+                } else if (a > 0u) {
+                    uint32_t w255 = a * 255u / 16u;
+                    cv_pset_a(x + i, y + j, c, w255);
+                    cv_pset_a(x + w - 1 - i, y + j, c, w255);
+                    cv_pset_a(x + i, y + h - 1 - j, c, w255);
+                    cv_pset_a(x + w - 1 - i, y + h - 1 - j, c, w255);
+                }
+            } else {
+                uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
+                cv_pset(x + i, y + j, px);
+                cv_pset(x + w - 1 - i, y + j, px);
+                cv_pset(x + i, y + h - 1 - j, px);
+                cv_pset(x + w - 1 - i, y + h - 1 - j, px);
+            }
         }
 }
 
@@ -372,7 +627,7 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
     for (a = 0; a < 16u; a++) {
         uint32_t out = 0;
         int32_t w = cv[a];
-        if (ux.mono) {
+        if (ux.mono && ux_is_gray(bg) && ux_is_gray(fg)) {
             int32_t x = bg >> 11;
             out = ux_gray((uint32_t)(x + ((((fg >> 11) - x) * w + 128) >> 8)));
         } else {
@@ -390,6 +645,9 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
 static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv)
 {
     uint32_t k = 0, gx, gy;
+    int over = ux.style == ST_AERO && !ux.bw && cv_over;
+    const uint8_t *cv = ux.light ? CURVE_LIGHT : CURVE_DARK;
+    uint16_t fg = over ? swap16(rv[15]) : 0;
     y += cv_oy;
     for (gy = 0; gy < h; gy++) {
         int32_t py = y + (int32_t)gy;
@@ -403,7 +661,7 @@ static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t
             uint32_t v = (d[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u;
             int32_t px = x + (int32_t)gx;
             if (v && (uint32_t)px < cv_w)
-                row[px] = rv[v];
+                row[px] = over && v < 15u ? aero_blend_sw(row[px], fg, cv[v]) : rv[v];
         }
     }
     GFX_HOOK_PIXELS(w * h);
@@ -440,6 +698,9 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
 {
     const uint16_t *lut = hc_lut(hc);
     uint32_t gy, v = 0, run = 0, acc = 0, nb = 0;
+    int over = ux.style == ST_AERO && !ux.bw && cv_over;
+    const uint8_t *cv = ux.light ? CURVE_LIGHT : CURVE_DARK;
+    uint16_t fg = over ? swap16(rv[15]) : 0;
     y += cv_oy;
     for (gy = 0; gy < h; gy++) {
         int32_t py = y + (int32_t)gy;
@@ -479,7 +740,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
                 uint32_t k;
                 for (k = 0; k < n; k++, px += dx)
                     if ((uint32_t)px < cv_w)
-                        row[px] = rv[v];
+                        row[px] = over && v < 15u ? aero_blend_sw(row[px], fg, cv[v]) : rv[v];
             }
             gx += n;
             run -= n;
@@ -742,7 +1003,43 @@ static int32_t cv_keycap(int32_t x, int32_t y, uint32_t id, uint16_t fill, uint1
 {
     const kc_t *k = &KC[id < KC_COUNT ? id : 0u];
     const uint16_t *rv = kc_ramp(under, fill, ink);
-    cv_alpha(x, y, k->w, KC_H, KC_DATA + k->off, rv);
+    if (ux.style == ST_AERO && !ux.bw) {
+        const uint8_t *d = KC_DATA + k->off;
+        uint32_t idx = 0, gx, gy, w = k->w;
+        uint16_t hi = ux.mono ? ux_gray(31) : RGB(255, 255, 255);
+        int32_t y0 = y + cv_oy;
+        if (ink == fill)
+            ink = ux.bg;
+        for (gy = 0; gy < KC_H; gy++) {
+            int32_t py = y0 + (int32_t)gy;
+            uint16_t *row, frow;
+            if (py < cv_cy0 || py >= cv_cy1) {
+                idx += w;
+                continue;
+            }
+            row = cv_px + (uint32_t)py * cv_w;
+            frow = gy == 0u ? ux_mix(fill, hi, ux.light ? 22 : 34)
+                 : gy < KC_H / 2u ? ux_mix(fill, hi, ux.light ? 12 : 20)
+                 : fill;
+            for (gx = 0; gx < w; gx++, idx++) {
+                uint32_t v = (d[idx >> 1] >> ((idx & 1u) ? 0 : 4)) & 15u;
+                int32_t px = x + (int32_t)gx;
+                if (!v || (uint32_t)px >= cv_w)
+                    continue;
+                if (v < 5u)
+                    row[px] = aero_blend_sw(row[px], frow, v * 51u);
+                else if (v == 5u)
+                    row[px] = swap16(frow);
+                else
+                    row[px] = swap16(ux_mix(frow, ink, (int32_t)(v - 5u) * 10));
+            }
+        }
+        GFX_HOOK_PIXELS(w * KC_H);
+    } else {
+        cv_over = 0;
+        cv_alpha(x, y, k->w, KC_H, KC_DATA + k->off, rv);
+        cv_over = 1;
+    }
     if (x < 0 || x + k->w > (int32_t)cv_w || y + cv_oy < 0 || y + KC_H + cv_oy > (int32_t)cv_h)
         GFX_HOOK_TEXT(x, y + cv_oy, x + k->w, y + KC_H + cv_oy, k->label, 6u);      /* cut by the canvas */
     else
@@ -853,7 +1150,7 @@ static void draw_text_line(uint32_t x, uint32_t y, uint32_t w, const aafont_t *f
                            uint16_t c, uint16_t bg, int align)
 {
     int32_t tw = text_w(f, s), tx = 0;
-    cv_begin(w, f->h, bg);
+    cv_begin_y(w, f->h, bg, (int32_t)y);
     if (align == 1) {
         tx = ink_in(f, s, (int32_t)w);
         GFX_HOOK_ALIGN(0, 0, (int32_t)w, 0, AL_H, "one-shot line centred");

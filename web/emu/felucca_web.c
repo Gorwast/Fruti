@@ -277,6 +277,8 @@ static void web_power_on(void)
     master_boot();                        /* main.c (#137): the pot's level from the first block */
     kb_boot_hold = 1;                     /* main.c (#137): the keys silent under the splash */
     audio_init();
+    if (!(ui_idle & PREF_CHIME_OFF))
+        chime_start();                        /* FRUTI power-on chime (MENU > AUDIO > BOOT CHIME) */
     boot_leds();                          /* main.c: the power-on LED sweep, from the scan's start */
     autosave_boot(boot_clean);            /* main.c: the last session's music (1.2, project.c) */
     web_boot_ms = fm1_ms + 430u;         /* main.c: 30 + 400 ms before the first frame */
@@ -326,7 +328,7 @@ static void web_ms(void)
     if (web_boot_ms) {                                    /* main.c: the splash goes, the loop starts */
         web_boot_ms = 0;
         kb_boot_hold = 0;
-        lcd_fill(0, 0, 240, 240, T_BG);
+        lcd_fill_bg(0, 0, 240, 240);
         web_last_frame = fm1_ms - 15u;
     }
     if (fm1_ms - web_last_frame >= 15u) {                /* main.c: a frame, then ui_input until 15 ms are over */

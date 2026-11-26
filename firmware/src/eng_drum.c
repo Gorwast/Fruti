@@ -315,13 +315,12 @@ static int32_t drum_keys(const track_t *t, uint32_t k)
     return clamp(29 + 12 * song.octave + (int32_t)k, 0, 127);
 }
 
-/* {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK, DRV}; every kit suggests the BEAT pattern (GM notes) */
+/* {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK, DRV}; FRUTI Aero lounge/bossa/liquid kits */
 static const preset_t DRUM_PRESETS[] = {
-    {"DRUM KIT", DRUM_KIT_E, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 20), PAT(12)},   /* (core.h: SAMPLE PERC's too) */
-    /* 1.5.6 (Discussion #216): the new kits, appended */
-    {"DEEP KIT", {DK_DEEP, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 28), PAT(12)},
-    {"TIGHT KIT", {DK_TIGHT, 64, 64, 56, 64, 100, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 8), PAT(12)},
-    {"PERC KIT", {DK_PERC, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 24), PAT(12)},
+    {"BOSSA KIT",  {DK_STD,   68, 72, 56, 68, 100, 0,  6}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 22), PAT(12)},
+    {"LIQUID KIT", {DK_TIGHT, 66, 76, 58, 74, 100, 0,  8}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 18), PAT(12)},
+    {"Y2K BREAK",  {DK_DEEP,  64, 70, 60, 72, 100, 0, 14}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 26), PAT(12)},
+    {"ECO PERC",   {DK_PERC,  68, 70, 64, 66, 100, 0,  0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 32), PAT(12)},
 };
 
 static const engine_t ENG_DRUM = {

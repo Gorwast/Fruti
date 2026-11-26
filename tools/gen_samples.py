@@ -87,12 +87,12 @@ GM_ROLE_WORDS = [("bassdrum", "kick"), ("kick", "kick"), ("snare", "snare"), ("h
 GM_KEEP = {"crash": 0.5, "ride": 0.5, "ohh": 0.5}  # the cymbals cut to 0.5 s ...
 GM_FADE = {"crash": 0.2, "ride": 0.2}            # ... with a long raised-cosine fade (s); the others 30 ms linear
 
-# SLICE's BREAK: (step, GM role, gain) on a bar of 16ths; the open hat is choked by the next hat
+# FRUTI SLICE BREAK: crisp 2000s liquid-DnB / Y2K breakbeat with ghost snares, bright hats & rim groove
 BREAK_BPM, BREAK_STEPS = 120, 16
-BREAK_HITS = [(0, "kick", 1.0), (0, "chh", 0.55), (2, "kick", 0.7), (2, "chh", 0.4), (4, "snare", 1.0),
-              (4, "chh", 0.45), (6, "chh", 0.4), (7, "kick", 0.8), (8, "chh", 0.55), (9, "snare", 0.3),
-              (10, "kick", 0.9), (10, "ohh", 0.4), (12, "snare", 1.0), (12, "chh", 0.45), (14, "chh", 0.4),
-              (14, "snare", 0.35)]
+BREAK_HITS = [(0, "kick", 1.0), (0, "chh", 0.6), (2, "chh", 0.45), (3, "rim", 0.4), (4, "snare", 1.0),
+              (4, "chh", 0.5), (6, "chh", 0.45), (7, "snare", 0.35), (8, "chh", 0.55), (9, "snare", 0.32),
+              (10, "kick", 0.92), (10, "ohh", 0.48), (12, "snare", 1.0), (12, "chh", 0.5), (14, "chh", 0.45),
+              (15, "snare", 0.38)]
 SLC_PIANO_NOTE = 60                          # SLICE's SRC PIANO: the PIANO zone of this root (middle C)
 SLC_GRID, SLC_AUTO = 128, 32                # eng_slice.c slc_src_t
 
@@ -357,14 +357,21 @@ class Builder:
         if len(named) > PERC_SLOT:
             L.append(f"#define SMP_PERC_SLOT {PERC_SLOT}   /* once PERC (the GM kit): an alias, its sounds load as DRUM */")
         L.append("/* the initializers from SMP_NPRESETS on (the retired PERC's alias) are outside factory browsing */")
+        FRUTI_SMP = {
+            "PIANO": ("LOUNGE PNO", "FX(0, 32, 24, 52), PAT(6)"),
+            "FLUTE": ("SKY FLUTE",  "FX(0, 38, 30, 74), PAT(4)"),
+            "SAX":   ("GT SAX",     "FX(0, 26, 32, 58), PAT(4)"),
+        }
         L.append("static const preset_t SMP_PRESET_TABLE[] = {")
         for i, (name, _, _) in enumerate(named):
             k = self.kinds.get(name, "wave")
             a, d, s_, r = ENV[k]
             loop = 0 if k == "kit" else 1
-            pat = ", PAT(12)" if k == "kit" else ""     # a kit: engines.c PATTERNS[11] BEAT
             si = self.alias.get(i, i)                   # an alias: the original's preset (hidden by its name)
-            L.append(f'    {{"{name}", {{{si}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{pat}}},')
+            pname, tail = FRUTI_SMP.get(name, (name, "PAT(12)" if k == "kit" else ""))
+            if tail:
+                tail = ", " + tail
+            L.append(f'    {{"{pname}", {{{si}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{tail}}},')
         L.append("};")
         orig = [self.alias.get(i, i) for i in range(len(named))]
         L.append("/* SET i plays SMP_SET_ORIG[i]: != i for a retired set kept as an alias (its preset i too) */")

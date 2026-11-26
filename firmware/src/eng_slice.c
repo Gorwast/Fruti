@@ -609,11 +609,11 @@ static void slice_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     }
 }
 
-/* two factory sounds, both on BREAK (always there). PATTERNS (engines.c): CHOP suggests
- * 9 CHOP (16 slices re-ordered), STUTTER 10 STUTTER (8 slices, repeats); 11 SLICES plays 0..15 in order */
+/* two FRUTI breakbeat factory sounds, both on BREAK (always there). PATTERNS (engines.c): LIQ BREAK suggests
+ * 9 LIQ CHOP (16 slices re-ordered), Y2K CHOP 10 Y2K STUT (8 slices, repeats); 11 SLICES plays 0..15 in order */
 static const preset_t SLICE_PRESETS[] = {
-    {"CHOP", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 12), PAT(9)},
-    {"STUTTER", {0, 1, 0, 0, SLC_GATE, 0, 90, 110}, {0, 127, 127, 12}, 0, 0, FX(10, 0, 20, 10), PAT(10)},
+    {"LIQ BREAK", {0, 2, 0, 2, SLC_ONE,  0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 12, 22), PAT(9)},
+    {"Y2K CHOP",  {0, 1, 0, 0, SLC_GATE, 0,  96, 118}, {0, 127, 127, 14}, 0, 0, FX(6, 0, 26, 18), PAT(10)},
 };
 
 /* the lowest key is slice 0 (C4 + ROOT), no scale */

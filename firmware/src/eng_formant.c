@@ -211,11 +211,11 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 }
 
 static const preset_t FORMANT_PRESETS[] = {
-    /* VOWEL VOWL2 TALK SHIFT | BUZZ BREATH Q RAND */
-    {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {85, 90, 115, 95}, 0, 0, FX(0, 70, 15, 90), PAT(5)},
-    {"VOX LEAD", {32, 0, 0, 2, 90, 8, 72, 0}, {6, 70, 105, 55}, 0, 1, FX(0, 20, 45, 40), PAT(4)},
-    {"WOW BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1, FX(10, 0, 10, 10), PAT(8)},
-    {"WHISPER", {0, 95, 88, 3, 50, 120, 50, 0}, {50, 90, 110, 90}, 0, 0, FX(0, 40, 30, 70), PAT(5)},
+    /* VOWEL VOWL2 TALK SHIFT | BUZZ BREATH Q RAND (FRUTI Aero vocal bank) */
+    {"WII CHOIR", {12, 108, 48, 2, 34, 30, 58, 0}, {76, 90, 118, 98}, 0, 0, FX(0, 76, 26, 98), PAT(5)},
+    {"ANGEL AAH", { 0,  64, 72, 4, 28, 62, 54, 0}, {88, 95, 116, 104}, 0, 0, FX(0, 66, 36, 108), PAT(5)},
+    {"VELVET BS", {96,  16, 62, 0, 88,  4, 74, 0}, { 0, 72,  76, 34}, 0, 1, FX(6, 14, 14, 18), PAT(1)},
+    {"AIRY VOX",  {36,  16, 32, 3, 72, 22, 68, 0}, { 8, 74, 108, 64}, 0, 1, FX(0, 36, 48, 62), PAT(4)},
 };
 
 static const engine_t ENG_FORMANT = {

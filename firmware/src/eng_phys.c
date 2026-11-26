@@ -221,18 +221,18 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 /* MODAL partials by STRC: 34 harmonic, 70 1 : 2.83 : 5.48 : 8.90 (a free bar, a chime: 1 : 2.76 : 5.40 : 8.93),
  * 98 1 : 3.57 : 7.65, 116 1 : 4.0 : 9.0 (a tuned bar: 1 : 4 : 10) */
 static const preset_t PHYS_PRESETS[] = {
-    /* name, {MODEL, STRC, BRIT, DAMP, POS, ACC, BOW, EXC}, {A D S R}, fenv, mono */
-    {"BELL TREE", {PM_MODAL, 70, 100, 106, 12, 100, 0, 6}, {0, 100, 127, 96}, 0, 0, FX(0, 20, 30, 60), PAT(7)},
-    {"MARIMBA", {PM_MODAL, 116, 38, 40, 24, 90, 0, 30}, {0, 90, 127, 52}, 0, 0, FX(0, 0, 15, 30), PAT(6)},
-    {"PLUCK", {PM_STRING, 56, 72, 84, 40, 96, 0, 0}, {0, 100, 127, 58}, 0, 0, FX(0, 10, 30, 30), PAT(3)},
-    {"BOWED METAL", {PM_MODAL, 98, 70, 112, 10, 80, 90, 0}, {60, 90, 127, 90}, 0, 0, FX(0, 40, 20, 70), PAT(5)},
-    {"KALIMBA", {PM_MODAL, 34, 16, 56, 100, 90, 0, 48}, {0, 100, 127, 60}, 0, 0, FX(0, 10, 20, 40), PAT(7)},
+    /* name, {MODEL, STRC, BRIT, DAMP, POS, ACC, BOW, EXC}, {A D S R}, fenv, mono (FRUTI Aero physical) */
+    {"GLASS CHM",  {PM_MODAL,  70, 104, 110, 12, 100,  0,  4}, { 0, 100, 127, 100}, 0, 0, FX(0, 28, 38, 74), PAT(7)},
+    {"MII MARIMB", {PM_MODAL, 116,  42,  44, 24,  92,  0, 28}, { 0,  90, 127,  54}, 0, 0, FX(0, 12, 22, 42), PAT(6)},
+    {"NYLON BOSA", {PM_STRING, 54,  76,  86, 38,  96,  0,  0}, { 0, 100, 127,  62}, 0, 0, FX(0, 18, 34, 44), PAT(3)},
+    {"BOWED GLAS", {PM_MODAL,  96,  74, 116, 10,  80, 88,  0}, {64,  92, 127,  96}, 0, 0, FX(0, 52, 28, 86), PAT(5)},
+    {"DEW KALIMB", {PM_MODAL,  34,  22,  62, 98,  92,  0, 44}, { 0, 100, 127,  64}, 0, 0, FX(0, 18, 28, 54), PAT(7)},
     /* MEMB: {MODEL, HARM, BRIT, DAMP, POS, ACC, BEND, EXC} */
-    {"HAND DRUM", {PM_MEMB, 112, 76, 56, 44, 100, 14, 24}, {0, 100, 127, 64}, 0, 0, FX(0, 0, 10, 30), PAT(6)},
-    {"TOMS", {PM_MEMB, 0, 52, 40, 30, 100, 40, 30}, {0, 100, 127, 70}, 0, 0, FX(0, 0, 0, 40), PAT(2)},
+    {"BOSSA BONG", {PM_MEMB,  112,  80,  58, 44, 100, 12, 22}, { 0, 100, 127,  64}, 0, 0, FX(0,  0, 14, 38), PAT(6)},
+    {"AQUA TOMS",  {PM_MEMB,   12,  58,  46, 30, 100, 36, 26}, { 0, 100, 127,  72}, 0, 0, FX(0,  0, 16, 48), PAT(2)},
     /* SYMP: {MODEL, CHRD, BRIT, DAMP, SYMP, ACC, BUZZ, EXC} */
-    {"DRONE STRING", {PM_SYMP, 127, 80, 88, 64, 100, 92, 0}, {0, 100, 127, 90}, 0, 0, FX(0, 10, 20, 50), PAT(3)},
-    {"HARP", {PM_SYMP, 8, 62, 74, 60, 90, 0, 0}, {0, 100, 127, 80}, 0, 0, FX(0, 20, 20, 60), PAT(3)},
+    {"AERO HARP",  {PM_SYMP,  127,  82,  92, 68,  96, 24,  0}, { 0, 100, 127,  92}, 0, 0, FX(0, 34, 30, 72), PAT(3)},
+    {"CRYSTAL HP", {PM_SYMP,    8,  70,  80, 66,  92,  0,  0}, { 0, 100, 127,  84}, 0, 0, FX(0, 28, 28, 72), PAT(3)},
 };
 
 static const engine_t ENG_PHYS = {

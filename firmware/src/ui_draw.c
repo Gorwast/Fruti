@@ -355,14 +355,14 @@ static void draw_head(void)
     head_geo(&g, b);
     if (!ui.force && sig == ui.head_sig) {
         if (ui.roll[ROLL_BPM].from[0] && centre) {     /* rolling: the BPM's strip only */
-            cv_begin((uint32_t)(g.sx1 - g.sx0), H_HEAD, T_BG);
+            cv_begin_y((uint32_t)(g.sx1 - g.sx0), H_HEAD, T_BG, Y_HEAD);
             roll_text(ROLL_BPM, g.bx - g.sx0, HEAD_MY, b, ui.bpm_t ? T_ACCENT : T_THEME);
             cv_blit((uint32_t)g.sx0, Y_HEAD);
         }
         if (metro_x >= 0 && beat != metro_beat) {      /* a beat: the metronome's cell only (either way round) */
             int32_t cx = g.mx0 - (g.sx0 - g.mx1);
             metro_beat = (int8_t)beat;
-            cv_begin((uint32_t)(g.sx0 - cx), H_HEAD, T_BG);
+            cv_begin_y((uint32_t)(g.sx0 - cx), H_HEAD, T_BG, Y_HEAD);
             head_metro(g.mx0 - cx, beat);
             cv_blit((uint32_t)cx, Y_HEAD);
         }
@@ -370,7 +370,7 @@ static void draw_head(void)
     }
     ui.head_sig = sig;
     metro_x = -1;
-    cv_begin(240, H_HEAD, T_BG);
+    cv_begin_y(240, H_HEAD, T_BG, Y_HEAD);
     cv_icon_mid(HEAD_TRK_X, H_HEAD / 2, 16, trk_icon(song.sel, 1), midi_lit(song.sel) ? T_TEXT : T_ACCENT, T_BG);   /* (1.5.5:
                                                        * a MIDI IN note into it, #208: lit) */
     if (slot && (centre || !msg)) {                    /* the slot letter (not under a message centred: its room) */
@@ -427,28 +427,28 @@ static void lcd_rule(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 static void gap_rows(uint32_t y0, uint32_t y1)
 {
     uint32_t r = (y0 + y1) / 2u;
-    if (!ux.style) {
-        lcd_fill(0, y0, 240, y1 - y0, T_BG);
+    if (ux.style != ST_LINE) {
+        lcd_fill_bg(0, y0, 240, y1 - y0);
         return;
     }
-    lcd_fill(0, y0, 240, r - y0, T_BG);
-    lcd_fill(0, r, RULE_X0, 1, T_BG);
+    lcd_fill_bg(0, y0, 240, r - y0);
+    lcd_fill_bg(0, r, RULE_X0, 1);
     lcd_rule(RULE_X0, r, RULE_W, 1);
-    lcd_fill(RULE_X0 + RULE_W, r, 240u - RULE_X0 - RULE_W, 1, T_BG);
-    lcd_fill(0, r + 1u, 240, y1 - r - 1u, T_BG);
+    lcd_fill_bg(RULE_X0 + RULE_W, r, 240u - RULE_X0 - RULE_W, 1);
+    lcd_fill_bg(0, r + 1u, 240, y1 - r - 1u);
 }
 /* the BG beside the four columns (the cards; MIXER's strips) over rows y .. y + h - 1; LINE: the dividers */
 static void draw_gaps(uint32_t y, uint32_t h)
 {
     uint32_t i;
-    lcd_fill(0, y, (uint32_t)CARD_X(0), h, T_BG);
+    lcd_fill_bg(0, y, (uint32_t)CARD_X(0), h);
     for (i = 0; i < 4u; i++) {                          /* right of each column */
         uint32_t x = (uint32_t)(CARD_X(i) + CARD_W), w = i < 3u ? (uint32_t)CARD_X(i + 1u) - x : 240u - x;
-        if (ux.style && i < 3u) {
+        if (ux.style == ST_LINE && i < 3u) {
             lcd_rule(x, y, 1, h);
-            lcd_fill(x + 1u, y, w - 1u, h, T_BG);
+            lcd_fill_bg(x + 1u, y, w - 1u, h);
         } else {
-            lcd_fill(x, y, w, h, T_BG);
+            lcd_fill_bg(x, y, w, h);
         }
     }
 }
@@ -571,7 +571,7 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
     int32_t ly = LG_LY, vy, lw = 0, mw;
     char k[3] = {'K', (char)('1' + c), 0};
     uint32_t ic = mot ? ICON_X_MOTION : icon, isz = 16u;
-    cv_begin(COL_W, LG_CARD_H, T_BG);
+    cv_begin_y(COL_W, LG_CARD_H, T_BG, Y_LABEL);
     cv_rrect(0, 0, COL_W, LG_CARD_H, 4, T_SURF, T_BG);
     {   /* the knob: "K1" .. "K4" on a pill */
         uint16_t fill = hot ? T_ACCENT : label[0] || val[0] ? T_KEY : T_DIM;
@@ -632,8 +632,9 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
     }
     if (ratio >= 0) {
         int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
-        cv_rrect(5, LG_GY, gw, 3, 1, ux.style ? T_LINE : T_BG, T_SURF);
-        cv_rrect(5, LG_GY, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, T_BG);
+        uint16_t trk_c = ux.style == ST_LINE ? T_LINE : ux.style == ST_AERO && ux.light ? T_RAISE : T_BG;
+        cv_rrect(5, LG_GY, gw, 3, 1, trk_c, T_SURF);
+        cv_rrect(5, LG_GY, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, trk_c);
     }
     cv_blit((uint32_t)CARD_X(c), Y_LABEL);
 }
@@ -692,9 +693,12 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     snap = ui.force || sig != ui.roll[c].sig;           /* what the value is of: label, unit, track, engine, palette */
     if (kind == LK_TALL)
         ui.roll[c].from[0] = 0;                         /* (a tall card: no rolling digits) */
-    strip = !snap && str_eq(key, ui.col[c]);
-    if (strip && !ui.roll[c].from[0])
-        return;
+    {
+        int same = !snap && str_eq(key, ui.col[c]);
+        if (same && !ui.roll[c].from[0])
+            return;
+        strip = same && !(ux.style == ST_AERO && !ux.bw);   /* AERO: redraw full glass card so sheen stays seamless */
+    }
     if (strip) {                                        /* rolling: the value strip only */
         cv_begin(COL_W, ROLL_H, T_SURF);
         cv_oy = -ROLL_Y;
@@ -717,7 +721,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             draw_column_tall(c, label, val, unit, vc, ratio, icon, hot, mot, kid, &sp);
             return;
         }
-        cv_begin(COL_W, COL_H, T_BG);
+        cv_begin_y(COL_W, COL_H, T_BG, Y_LABEL);
         cv_rrect(0, 0, COL_W, COL_H, 4, T_SURF, T_BG);
     }
     if (label[0] || val[0]) {
@@ -763,8 +767,9 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         }
         if (!strip && ratio >= 0) {
             int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
-            cv_rrect(5, 38, gw, 3, 1, ux.style ? T_LINE : T_BG, T_SURF);   /* (LINE: no card to cut it from) */
-            cv_rrect(5, 38, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, T_BG);
+            uint16_t trk_c = ux.style == ST_LINE ? T_LINE : ux.style == ST_AERO && ux.light ? T_RAISE : T_BG;
+            cv_rrect(5, 38, gw, 3, 1, trk_c, T_SURF);   /* (LINE: no card to cut it from; AERO light: soft trough) */
+            cv_rrect(5, 38, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, trk_c);
         }
     }
     cv_oy = 0;
@@ -880,7 +885,7 @@ static void draw_foot(void)
     if (!ui.force && sig == ui.foot_sig)
         return;
     ui.foot_sig = sig;
-    cv_begin(240, H_FOOT, T_BG);
+    cv_begin_y(240, H_FOOT, T_BG, Y_FOOT);
     if (help) {                                       /* row 1: the hint in place of the steps or the OCT+ / OCT- hint */
         help_row(help, 2);
     } else if (act_cols()) {                          /* row 1: the OCT+ / OCT- hint in place of the steps */
@@ -1353,40 +1358,62 @@ static void draw_columns(void)
 }
 
 
-/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; 1.1.5): a RAISE square centred on the screen, square
- * corners (in every style; LINE too: RAISE from the palette's SURF), in it in AF_M, the ink SPL_PAD in from the left:
- * at the top the name and the version, the first line's capitals' top SPL_PAD down; at the bottom the maker and
- * "with community", the last line's capitals' bottom (its baseline) SPL_PAD up from the square's bottom. Both
- * margins are measured to the capitals (the descender of "community" hangs into the bottom one, as off a baseline).
- * The square (176 x 176) is more than the canvas (CV_MAX, 240 x 124): it is filled straight on the screen and its
- * two text bands drawn on it as canvases, the top one from the square's top edge, the bottom one to its bottom edge.
- * In the saved palette (settings_init before it) */
-#define SPL_SQ 176                                  /* the square (even: centred exactly) */
-#define SPL_X0 ((240u - SPL_SQ) / 2u)               /* its top-left on the screen (x and y) */
-#define SPL_PAD 16                                  /* the text's inset: left (its ink), top and bottom (the capitals) */
-#define SPL_PITCH 20                                /* line to line */
-static const char *const SPLASH_LINES[] = {"Felucca", FELUCCA_VERSION, "H\xFCgelton Instruments", "with community"};
-/* a band of two lines, h tall, at y on the screen: the first line's top at ly; the two lines' capitals declared
- * against al0..al1 (mode: AL_V the band centred there, AL_B the last baseline on al1) */
-static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l, uint32_t mode, int32_t al0,
-                        int32_t al1, const char *tag)
+/* FRUTI power-on splash (main.c fm1_main, web/emu felucca_web.c): glossy procedural Frutiger Aero orb/droplet emblem
+ * floating over the palette's sky/aurora gradient above a frosted-glass title card ("FRUTI", version, subtitle).
+ * Rendered in two 120 px strips to fit inside CV_MAX (240 x 124). */
+static void splash_disc(int32_t cx, int32_t cy, int32_t rad, uint16_t c)
 {
-    cv_begin(SPL_SQ, h, T_RAISE);
-    GFX_HOOK_ALIGN(0, al0, 0, al1, mode | AL_N(2), tag);
-    cv_text_on(SPL_PAD, ly, &AF_M, l[0], T_TEXT, T_RAISE);
-    cv_text_on(SPL_PAD, ly + SPL_PITCH, &AF_M, l[1], T_TEXT, T_RAISE);
-    cv_blit(SPL_X0, y);
+    int32_t dx, dy, r2 = rad * rad;
+    for (dy = -rad; dy <= rad; dy++)
+        for (dx = -rad; dx <= rad; dx++)
+            if (dx * dx + dy * dy <= r2)
+                cv_pset(cx + dx, cy + dy, c);
 }
 static void draw_splash(void)
 {
-    int32_t h = SPL_PAD - AF_M_CAP_Y + SPL_PITCH + AF_M.h;     /* a band: its two lines, the descenders in */
-    int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
-    lcd_fill(0, 0, 240, 240, T_BG);
-    lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
-    splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
-                SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
-    splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
-                "splash maker's baseline SPL_PAD from the bottom");
+    int32_t x, y;
+    /* top strip (y 0..120): sky gradient, soft sunlit horizon glow, glossy droplet emblem & bubbles */
+    cv_begin_y(240, 120, T_BG, 0);
+    if (ux.style == ST_AERO && !ux.bw) {
+        uint16_t glow = ux.light ? (ux.mono ? ux_gray(31) : RGB(255, 255, 255))
+                                 : ux_mix(ux.bg_top, T_THEME, ux.mono ? 28 : 42);
+        for (y = 58; y < 120; y++) {                    /* subtle horizon radiance behind the emblem */
+            uint32_t a = (uint32_t)(y < 96 ? (y - 58) * 32 / 38 : (120 - y) * 32 / 24);
+            uint16_t *row = cv_px + (uint32_t)y * 240u;
+            for (x = 0; x < 240; x++)
+                row[x] = aero_blend_sw(row[x], glow, a);
+        }
+        uint16_t orb2 = ux.mono ? T_MID : T_ACCENT;
+        cv_aero_orb(120, 62, 34, T_THEME, 234);         /* central Frutiger Aero crystal sphere */
+        cv_aero_orb(134, 74, 15, orb2, 182);            /* overlapping glowing accent droplet */
+        cv_aero_orb(74, 42, 9, T_THEME, 185);           /* orbiting translucent water bubbles */
+        cv_aero_orb(168, 38, 11, orb2, 175);
+        cv_aero_orb(176, 86, 6, T_THEME, 155);
+        cv_aero_orb(66, 88, 5, orb2, 150);
+    } else {
+        splash_disc(120, 62, 30, T_THEME);              /* FLAT / LINE / MONO crisp geometric orb */
+        splash_disc(109, 51, 8, ux.bw ? T_BG : T_INK);
+        splash_disc(134, 74, 13, T_ACCENT);
+        splash_disc(74, 42, 7, T_THEME);
+        splash_disc(168, 38, 9, T_ACCENT);
+    }
+    cv_blit(0, 0);
+
+    /* bottom strip (y 120..240): frosted-glass title card with FRUTI wordmark, version, and tagline */
+    cv_begin_y(240, 120, T_BG, 120);
+    if (ux.style == ST_LINE || ux.bw) {
+        cv_rrect(24, 4, 192, 96, 8, T_RULE, T_BG);
+        cv_rrect(25, 5, 190, 94, 7, T_SURF, T_RULE);
+    } else {
+        cv_rrect(24, 4, 192, 96, 8, T_SURF, T_BG);
+    }
+    GFX_HOOK_ALIGN(24, 0, 216, 0, AL_H, "splash title centred");
+    cv_text_in(24, 10, 192, &AF_L, "FRUTI", T_THEME, T_SURF);
+    GFX_HOOK_ALIGN(24, 0, 216, 0, AL_H, "splash version centred");
+    cv_text_in(24, 48, 192, &AF_M, FELUCCA_VERSION, T_TEXT, T_SURF);
+    GFX_HOOK_ALIGN(24, 0, 216, 0, AL_H, "splash subtitle centred");
+    cv_text_in(24, 72, 192, &AF_S, "Frutiger Aero Synth", T_MID, T_SURF);
+    cv_blit(0, 120);
     lcd_sync();
 }
 
@@ -1398,13 +1425,13 @@ static void draw_uboot(void)
     if (!ui.force && shown == ui.uboot)
         return;
     shown = ui.uboot;
-    lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
+    lcd_fill_bg(0, H_HEAD, 240, 240 - H_HEAD);
     ui.head_sig = ~0u;
     draw_text_box(0, 76, 240, &AF_M, "UPDATE MODE IN", T_TEXT, 1);
     draw_text_box(0, 102, 240, &AF_L, d, T_THEME, 1);
     {   /* the two keycaps held, and what letting go does */
         int32_t w = kc_w(KC_OCTDN) + 3 + kh_ink(KC_OCTUP, "LET GO TO CANCEL"), x = HALF_UP(240 - w);
-        cv_begin(240, KC_H + 2, T_BG);
+        cv_begin_y(240, KC_H + 2, T_BG, 149);
         GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_N(3), "update-mode keys centred");
         x = cv_keycap(x, 1, KC_OCTDN, T_KEY, T_INK, T_BG) + 3;
         cv_key_hint(x, 1, KC_OCTUP, "LET GO TO CANCEL", 1, T_BG);
@@ -1427,7 +1454,7 @@ static void draw_countin(void)
     if (!ui.force && shown == sig)
         return;
     shown = sig;
-    lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
+    lcd_fill_bg(0, H_HEAD, 240, 240 - H_HEAD);
     ui.head_sig = ~0u;
     draw_text_box(0, 44, 240, &AF_M, "COUNT-IN", T_TEXT, 1);
     if (total > 4u) {
@@ -1437,13 +1464,13 @@ static void draw_countin(void)
     } else
         str_cpy(sub, "1 BAR", sizeof sub);
     draw_text_box(0, 66, 240, &AF_S, sub, T_MID, 1);
-    cv_begin(216, CI_H, T_BG);
+    cv_begin_y(216, CI_H, T_BG, CI_Y);
     for (j = 0; j < 4u; j++) {
         int32_t x = (int32_t)j * 56;
         char d[2] = {(char)('4' - j), 0};
         int now = j == e % 4u, gone = j < e % 4u;
         uint16_t fill = now ? T_THEME : T_SURF;
-        if (ux.style && !now) {                       /* LINE: no SURF card, a 1 px rule round it */
+        if (ux.style == ST_LINE && !now) {            /* LINE: no SURF card, a 1 px rule round it */
             cv_rrect(x, 0, 48, CI_H, 8, T_RULE, T_BG);
             cv_rrect(x + 1, 1, 46, CI_H - 2, 7, T_BG, T_RULE);
         } else
@@ -1455,7 +1482,7 @@ static void draw_countin(void)
     draw_text_box(0, CI_Y + CI_H + 14, 240, &AF_S, "RECORDING STARTS AFTER 1", T_MID, 1);
     {   /* PLAY stops it */
         int32_t x = HALF_UP(240 - kh_ink(KC_PLAY, "STOP"));
-        cv_begin(240, KC_H + 2, T_BG);
+        cv_begin_y(240, KC_H + 2, T_BG, 206);
         GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_N(2), "count-in key centred");
         cv_key_hint(x, 1, KC_PLAY, "STOP", 1, T_BG);
         cv_blit(0, 206);
@@ -1565,13 +1592,14 @@ static void draw_confirm(void)
     char a[24], b[24];
     const aafont_t *tf = &AF_M;
     confirm_text(a, b);
-    lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
+    lcd_fill_bg(0, H_HEAD, 240, 240 - H_HEAD);
     ui.head_sig = ~0u;
-    cv_begin(DLG_W, DLG_H, T_BG);                     /* a SURF card: warning, the question, the detail, two buttons */
-    if (ux.style)                                     /* LINE: no card, a 1 px rule round it */
+    cv_begin_y(DLG_W, DLG_H, T_BG, DLG_Y);            /* a SURF card: warning, the question, the detail, two buttons */
+    if (ux.style == ST_LINE)                          /* LINE: no card, a 1 px rule round it */
         cv_rrect(0, 0, DLG_W, DLG_H, 8, T_RULE, T_BG);
-    cv_rrect(!!ux.style, !!ux.style, DLG_W - 2 * !!ux.style, DLG_H - 2 * !!ux.style, 8 - !!ux.style, T_SURF,
-             ux.style ? T_RULE : T_BG);
+    cv_rrect(ux.style == ST_LINE, ux.style == ST_LINE, DLG_W - 2 * (ux.style == ST_LINE),
+             DLG_H - 2 * (ux.style == ST_LINE), 8 - (ux.style == ST_LINE), T_SURF,
+             ux.style == ST_LINE ? T_RULE : T_BG);
     GFX_HOOK_ALIGN(0, 0, DLG_W, 0, AL_H, "dialog icon centred");
     cv_icon_in(0, 12, DLG_W, 0, 16, ui.confirm == CF_CLEAR_MOTION ? ICON_X_MOTION_DEL : ICON_X_WARN, T_ACCENT, T_SURF);
     if (text_w(tf, a) > DLG_W - 16)
@@ -1600,8 +1628,8 @@ static void draw_confirm(void)
 /* the stored STYLE (ui_style: the menu, a settings import, a restore) into gfx.c's copy: the tokens again, all redrawn */
 static void style_apply(void)
 {
-    if (ui_style > ST_LINE)                             /* 2, the retired PIXEL: LINE; unknown: FLAT */
-        ui_style = ui_style == 2u ? ST_LINE : ST_FLAT;
+    if (ui_style > ST_LINE)
+        ui_style = ST_AERO;
     if (ux.style != ui_style) {
         ux.style = ui_style;
         palette_apply();

@@ -16,7 +16,7 @@ int main(void)
     memset(trk, 0, sizeof trk);
     host_tracks_init();
     for (i = 0; i < NENGINES; i++)
-        if (ENGINES[i] == &ENG_TRIO)
+        if (ENGINES[i] == &FRUTI_TRIO)
             host_preset(t, i, 0);
     t->p[P_E5] = 64;                                    /* CUT about half, RES low */
     t->p[P_E6] = 10;

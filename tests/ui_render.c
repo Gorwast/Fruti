@@ -402,6 +402,7 @@ static void fm6_hook(uint32_t kind, uint32_t a, uint32_t b)
         memset(fmp_mask, 0, n * sizeof fmp_mask[0]);
     }
     if (kind == FMH_END) {
+        cv_over = 1;
         fmp_check(a);
         fmp_n = 0;
         return;
@@ -409,6 +410,7 @@ static void fm6_hook(uint32_t kind, uint32_t a, uint32_t b)
     if (fmp_n >= FMP_MAX) { fprintf(stderr, "ui_render: an FM6 chart of more than %u parts\n", FMP_MAX); exit(1); }
     memcpy(fmp_save, cv_px, n * sizeof cv_px[0]);
     for (i = 0; i < n; i++) cv_px[i] = FMP_SENT;
+    cv_over = 0;                                         /* do not alpha-blend over the FMP_SENT sentinel */
     fmp_kind[fmp_n] = (uint8_t)kind; fmp_a[fmp_n] = (uint8_t)a; fmp_b[fmp_n] = (uint8_t)b;
     fmp_n++;
 }
@@ -1673,44 +1675,18 @@ static void draw(int s)
         setup_show("TURN RIGHT", "ALGORITHM");
         return;
     }
-    if (s == S_SPLASH) {                          /* the power-on splash (main.c, before the UI): its lines, the version
-                                                   * shown FELUCCA_VERSION (run_tests.sh: src/felucca.c's) */
-        static const char WANT[] = "Felucca|" FELUCCA_VERSION "|H\xFCgelton Instruments|with community";
+    if (s == S_SPLASH) {                          /* FRUTI glossy droplet splash: orb emblem + frosted title card */
+        static const char WANT[] = "FRUTI|" FELUCCA_VERSION "|Frutiger Aero Synth";
         splash_seen[0] = 0;
         in_splash = 1;
         draw_splash();
         in_splash = 0;
-        {   /* the square whole on the screen (176 x 176 at 32,32, more than the canvas): its edges and square corners
-             * RAISE, BG just outside; its text's ink 16 px in from the left and the top (the bottom: AL_B, the hook) */
-            const int32_t q0 = 32, q1 = 32 + 176 - 1;
-            uint16_t bg = host_screen[0], ra = host_screen[(uint32_t)(q0 + 1) * 240u + (uint32_t)q0 + 1];
-            int32_t i, x, y, ix = 999, iy = 999, bad = ra == bg;
-            for (i = q0 - 1; i <= q1 + 1; i++) {
-                int32_t in = i >= q0 && i <= q1;
-                bad |= host_screen[(uint32_t)(q0 - 1) * 240u + (uint32_t)i] != bg || host_screen[(uint32_t)(q1 + 1) * 240u + (uint32_t)i] != bg
-                    || host_screen[(uint32_t)i * 240u + (uint32_t)(q0 - 1)] != bg || host_screen[(uint32_t)i * 240u + (uint32_t)(q1 + 1)] != bg;
-                if (in)
-                    bad |= host_screen[(uint32_t)q0 * 240u + (uint32_t)i] != ra || host_screen[(uint32_t)q1 * 240u + (uint32_t)i] != ra
-                        || host_screen[(uint32_t)i * 240u + (uint32_t)q0] != ra || host_screen[(uint32_t)i * 240u + (uint32_t)q1] != ra;
-            }
-            for (y = q0; y <= q1; y++)
-                for (x = q0; x <= q1; x++)
-                    if (host_screen[(uint32_t)y * 240u + (uint32_t)x] != ra) {
-                        if (x - q0 < ix) ix = x - q0;
-                        if (y - q0 < iy) iy = y - q0;
-                    }
-            if (bad || ix != 16 || iy != 16) {
-                if (rep) fprintf(rep, "FIND %-26s the splash square not whole (edges %s) or its text not 16 px in (left %d, top %d)\n",
-                                 cur_name, bad ? "off" : "ok", (int)ix, (int)iy);
-                nfind++;
-            }
-        }
         if (strcmp(splash_seen, WANT)) {
             if (rep) fprintf(rep, "FIND %-26s the splash shows '%s', not '%s'\n", cur_name, splash_seen, WANT);
             nfind++;
         } else {
             static uint8_t said;
-            if (!said++) printf("ui_render: the splash shows the version " FELUCCA_VERSION " (FELUCCA_VERSION) and its lines\n");
+            if (!said++) printf("ui_render: the splash shows FRUTI " FELUCCA_VERSION " (FELUCCA_VERSION) and its lines\n");
         }
         return;
     }
@@ -1990,7 +1966,7 @@ static void roll_frames(const char *dir)
             }
             for (k = 0; k < 8u; k++) ui_draw();
         }
-        if (dir && (p == UI_GREY_INDEX || p == UI_BW_INDEX || !strcmp(UI_PALETTES[p].name, "GREEN"))) {
+        if (dir && (p == UI_DEFAULT_INDEX || p == UI_GREY_INDEX || p == UI_BW_INDEX)) {
             roll_film_save(dir, UI_PALETTES[p].name, "bpm_roll", bimg, biw, bih);
             roll_film_save(dir, UI_PALETTES[p].name, "card_roll", cimg, ciw, cih);
         }
@@ -2043,10 +2019,10 @@ static void align_sweeps(void)
     FILE *r0 = rep, *nul = fopen("/dev/null", "w");
     int32_t v;
     if (nul) rep = nul;                              /* (not lint scenes: their draws pile up) */
-    for (st = ST_FLAT; st <= ST_LINE; st++) {
+    for (st = ST_AERO; st <= ST_LINE; st++) {
         state(); pal(UI_GREY_INDEX);
         ui_style = (uint8_t)st; style_apply();
-        cur_name = st ? "sweep LINE: cushions" : "sweep FLAT: cushions";
+        cur_name = st == ST_LINE ? "sweep LINE: cushions" : st == ST_FLAT ? "sweep FLAT: cushions" : "sweep AERO: cushions";
         for (k = 0; k < NTRK; k++)
             for (i = 0; i < 3u; i++) {
                 cv_begin(40, 40, T_SURF);
@@ -2210,7 +2186,7 @@ static void align_sweeps(void)
         ui_prefs = 0; ui.hot_t = 0;
         ui.force = 0;
     }
-    ui_style = ST_FLAT; style_apply();
+    ui_style = ST_AERO; style_apply();
     state();
     nscr = npend = nrules = 0;
     nfind = nf;
@@ -2263,7 +2239,7 @@ int main(int argc, char **argv)
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
-    static const char *const SHOW[] = {"GREY", "MONO", "GREEN", "PAPER", "NIGHT"};   /* (NIGHT: #50, to review) */
+    static const char *const SHOW[] = {"SKY", "VISTA", "MEADOW", "AURORA", "CITRUS", "PEARL", "OCEAN", "GREY", "MONO"};
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");
     if (!rep) { fprintf(stderr, "cannot write %s\n", path); return 1; }
@@ -2339,11 +2315,11 @@ int main(int argc, char **argv)
             for (k = 0; k < sizeof SHOW / sizeof SHOW[0]; k++)
                 if (!strcmp(UI_PALETTES[p].name, SHOW[k])) write_ppm(out, SHOW[k], S_NAME[s]);
         }
-    {   /* STYLE LINE (gfx.c ST_*): every screen in every palette, linted (GREY: gray, MONO: neutral); GREY MONO NIGHT
-         * PAPER as OUTDIR/ppm/<STYLE>_<PALETTE>_<screen>.ppm (ui_render.py: sheet_<STYLE>_<PALETTE>.png) */
-        static const char *const ST_N[2] = {"FLAT", "LINE"}, *const ST_PAL[] = {"GREY", "MONO", "NIGHT", "PAPER"};
+    {   /* STYLE FLAT and LINE (gfx.c ST_*): every screen in every palette, linted (GREY: gray, MONO: neutral);
+         * SKY VISTA GREY MONO as OUTDIR/ppm/<STYLE>_<PALETTE>_<screen>.ppm (ui_render.py: sheet_<STYLE>_<PALETTE>.png) */
+        static const char *const ST_N[3] = {"AERO", "FLAT", "LINE"}, *const ST_PAL[] = {"SKY", "VISTA", "GREY", "MONO"};
         uint32_t st, k, n0 = nfind, nruled = 0;
-        for (st = ST_LINE; st <= ST_LINE; st++)
+        for (st = ST_FLAT; st <= ST_LINE; st++)
             for (p = 0; p < NPALETTES; p++) {
                 for (k = 0; k < sizeof ST_PAL / sizeof ST_PAL[0] && strcmp(UI_PALETTES[p].name, ST_PAL[k]); k++) ;
                 for (s = 0; s < S_COUNT; s++) {
@@ -2364,17 +2340,17 @@ int main(int argc, char **argv)
                     if (k < sizeof ST_PAL / sizeof ST_PAL[0]) write_ppm(out, tag, S_NAME[s]);
                 }
             }
-        ui_style = ST_FLAT; style_apply();
+        ui_style = ST_AERO; style_apply();
         if (nruled < 100u) { fprintf(stderr, "ui_render: dividers on %u STYLE screens only\n", nruled); return 1; }
-        fprintf(rep, "STYLE LINE (every palette): %u lint findings\n", nfind - n0);
+        fprintf(rep, "STYLE FLAT/LINE (every palette): %u lint findings\n", nfind - n0);
     }
-    {   /* MENU > LARGE (ui.c large_kind): every screen in every palette in FLAT and LINE, linted (GREY: gray, MONO:
-         * neutral); GREY MONO in FLAT as OUTDIR/ppm/LARGE_<PALETTE>_<screen>.ppm (ui_render.py: sheet_LARGE_<PALETTE>.png),
+    {   /* MENU > LARGE (ui.c large_kind): every screen in every palette in AERO, FLAT and LINE, linted (GREY: gray, MONO:
+         * neutral); SKY GREY MONO in AERO as OUTDIR/ppm/LARGE_<PALETTE>_<screen>.ppm (ui_render.py: sheet_LARGE_<PALETTE>.png),
          * LINE GREY as LARGE-LINE_GREY; the tall cards' value faces counted (lg_hook) */
-        static const char *const ST_N[2] = {"LARGE", "LARGE-LINE"};
+        static const char *const ST_N[3] = {"LARGE", "LARGE-FLAT", "LARGE-LINE"};
         uint32_t st, n0 = nfind, ntall = 0;
         large_on = 1;
-        for (st = ST_FLAT; st <= ST_LINE; st++)
+        for (st = ST_AERO; st <= ST_LINE; st++)
             for (p = 0; p < NPALETTES; p++)
                 for (s = 0; s < S_COUNT; s++) {
                     char name[64], tag[24];
@@ -2390,12 +2366,13 @@ int main(int argc, char **argv)
                     draw((int)s);
                     ntall += !ui.menu && !ui.confirm && !name_on() && large_kind() == LK_TALL;
                     lint();
-                    if (!st && p == UI_GREY_INDEX) font_scene("LARGE", S_NAME[s]);
+                    if (st == ST_AERO && p == UI_GREY_INDEX) font_scene("LARGE", S_NAME[s]);
                     mono_check();
-                    if ((p == UI_GREY_INDEX || (!st && p == UI_BW_INDEX)))
+                    if ((st == ST_AERO && (p == UI_DEFAULT_INDEX || p == UI_GREY_INDEX || p == UI_BW_INDEX)) ||
+                        (st == ST_LINE && p == UI_GREY_INDEX))
                         write_ppm(out, tag, S_NAME[s]);
                 }
-        ui_style = ST_FLAT; style_apply();
+        ui_style = ST_AERO; style_apply();
         sweep_columns();                                /* every value of every column, tall */
         large_on = 0;
         if (ntall < 100u) { fprintf(stderr, "ui_render: LARGE drew %u screens with tall cards only\n", ntall); return 1; }

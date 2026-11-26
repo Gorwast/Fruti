@@ -31,7 +31,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_audio_stop();
     scr_wake_now();                                   /* (MENU > SCREEN OFF: the panel on first) */
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    draw_text_line(0, 8, 240, &AF_M, "FELUCCA CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
+    draw_text_line(0, 8, 240, &AF_M, "FRUTI CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
     hexs(b, c->vec);
     draw_text_line(10, 40, 220, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 0);
     hexs(b, c->pc);
@@ -142,6 +142,8 @@ static void fm1_main(void)
     }
 #endif
     audio_init();
+    if (!(ui_idle & PREF_CHIME_OFF))
+        chime_start();                        /* FRUTI power-on crystalline chime (MENU > AUDIO > BOOT CHIME) */
     usb_start();
 #if FELUCCA_UART
     uart_midi_init();
@@ -161,7 +163,7 @@ static void fm1_main(void)
         master_poll();
     }
     kb_boot_hold = 0;
-    lcd_fill(0, 0, 240, 240, T_BG);
+    lcd_fill_bg(0, 0, 240, 240);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
 
     for (;;) {
@@ -217,7 +219,7 @@ static void fm1_main(void)
             } else if (fm1_ms - t0 > 5000u) {
                 fm1_audio_stop();
                 scr_wake_now();
-                lcd_fill(0, 0, 240, 240, T_BG);
+                lcd_fill_bg(0, 0, 240, 240);
                 draw_text_box(0, 110, 240, &AF_M, "UBOOT", T_THEME, 1);
                 usb_detach();
                 fm1_delay_ms(30);
@@ -234,14 +236,14 @@ static void fm1_main(void)
             scr_wake_now();                             /* (its progress on the screen) */
             if (flash_ok)
                 ota_session();                          /* returns only if nothing was committed */
-            lcd_fill(0, 0, 240, 240, T_BG);
+            lcd_fill_bg(0, 0, 240, 240);
             ui.force = 1;
         }
 #endif
         if (usb.uboot_req) {                            /* SysEx F0 22 24 35 7D F7 from the host */
             fm1_audio_stop();
             scr_wake_now();
-            lcd_fill(0, 0, 240, 240, T_BG);
+            lcd_fill_bg(0, 0, 240, 240);
             draw_text_box(0, 110, 240, &AF_M, "UBOOT (USB)", T_THEME, 1);
             fm1_delay_ms(20);
             usb_detach();

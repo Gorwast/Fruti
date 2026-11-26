@@ -47,25 +47,26 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #if FELUCCA_ADPCM
 #include "eng_adpcm.c"           /* ADPCM: BRR waves and an FIR echo, its DSP ported from snes_spc (adpcm_dsp.c, LGPL-2.1+) */
 #endif
+#include "fruti_presets.c"       /* FRUTI Aero presets for the 6 Felucca-Engines submodule engines */
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
-    &ENG_ANALOG,                 /* 0 */
+    &FRUTI_ANALOG,               /* 0 */
 #if FELUCCA_FM4
     &ENG_DIGITAL,                /* 1 (ENGI_DIGITAL) */
 #else
     &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
 #endif
-    &ENG_PHASE,                  /* 2 */
-    &ENG_LOFI,                   /* 3 */
+    &FRUTI_PHASE,                /* 2 */
+    &FRUTI_LOFI,                 /* 3 */
     &ENG_SAMPLE,                 /* 4 */
     &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
-    &ENG_TRIO,                   /* 6 */
-    &ENG_WHEEL,                  /* 7 */
+    &FRUTI_TRIO,                 /* 6 */
+    &FRUTI_WHEEL,                /* 7 */
     &ENG_GRAIN,                  /* 8 */
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
-    &ENG_NOISE,                  /* 11 */
+    &FRUTI_NOISE,                /* 11 */
     &ENG_FM6,                    /* 12 (ENGI_FM6) */
 #if FELUCCA_SLICE
     &ENG_SLICE,                  /* 13 (FELUCCA_SLICE=0 builds without it) */
@@ -165,41 +166,40 @@ static const struct {
     const char *name;
     uint8_t note[16], flags[16];
 } PATTERNS[] = {
-    {"ACID", {45, 45, 57, 45, 0, 48, 45, 55, 45, 0, 57, 52, 45, 48, 0, 50},          /* 1 */
-     {1, 0, 2, 0, 0, 0, 1, 2, 0, 0, 1, 0, 0, 2, 0, 1}},
-    {"OFFBEAT", {0, 36, 0, 36, 0, 36, 0, 48, 0, 36, 0, 36, 0, 39, 0, 43},          /* 2 bass */
-     {0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0}},
-    {"MELODY", {60, 0, 67, 0, 72, 67, 0, 64, 62, 0, 69, 0, 74, 69, 0, 67},         /* 3 pluck */
+    {"LIQ BASS", {41, 0, 0, 45, 0, 0, 43, 0, 40, 0, 43, 0, 45, 0, 48, 43},          /* 1 liquid DnB bass */
+     {1, T_, 0, 0, T_, 0, 1, 0, 0, 0, 2, 0, 1, 0, 0, 2}},
+    {"BOSA BS",  {36, 0, 0, 43, 0, 0, 36, 0, 41, 0, 0, 48, 0, 0, 43, 0},            /* 2 bossa nova bass */
+     {1, T_, 0, 0, T_, 0, 1, 0, 1, T_, 0, 0, T_, 0, 0, 0}},
+    {"GLASSPLK", {60, 0, 64, 67, 71, 0, 74, 0, 72, 0, 69, 64, 67, 0, 62, 0},        /* 3 Cmaj9 glass pluck */
      {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
-    {"LEAD", {72, 0, 0, 74, 0, 0, 76, 0, 79, 0, 76, 0, 74, 0, 0, 0},               /* 4 */
+    {"GT LEAD",  {74, 0, 0, 76, 0, 0, 79, 0, 83, 0, 79, 0, 76, 0, 74, 0},           /* 4 lounge maj9 lead */
      {1, T_, 0, 2, T_, 0, 0, 0, 1, 0, 2, 0, 0, T_, T_, 0}},
-    {"PAD", {60, 0, 0, 0, 0, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0},                   /* 5 long notes */
+    {"SKY PAD",  {64, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 60, 0, 0, 0},               /* 5 long sunlit pad */
      {0, T_, T_, T_, T_, T_, T_, 0, 0, T_, T_, 0, 0, T_, T_, 0}},
-    {"KEYS", {0, 0, 60, 0, 0, 63, 0, 0, 0, 0, 60, 0, 0, 65, 0, 63},                /* 6 offbeat stabs */
-     {0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0}},
-    {"BELL", {72, 0, 0, 79, 0, 0, 84, 0, 0, 0, 76, 0, 0, 0, 0, 0},                 /* 7 sparse */
-     {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
-    {"SUB", {36, 0, 0, 0, 0, 0, 0, 36, 0, 0, 34, 0, 0, 0, 0, 0},                   /* 8 low, held */
+    {"WII KEYS", {0, 0, 64, 0, 0, 67, 0, 0, 0, 62, 0, 0, 64, 0, 67, 0},             /* 6 bossa Rhodes stabs */
+     {0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0}},
+    {"CHIME",    {72, 0, 0, 79, 0, 0, 83, 0, 0, 0, 86, 0, 0, 0, 76, 0},             /* 7 droplet Cmaj9 chime */
+     {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0}},
+    {"SUB ROLL", {36, 0, 0, 0, 0, 0, 0, 40, 0, 0, 38, 0, 0, 0, 43, 0},              /* 8 liquid sub roll */
      {1, T_, T_, T_, 0, 0, 0, 0, 0, 0, 0, T_, T_, T_, 0, 0}},
     /* SLICE (eng_slice.c): note = C4 + slice */
-    {"CHOP", {60, 61, 62, 67, 64, 65, 60, 69, 68, 70, 62, 67, 72, 72, 74, 64},     /* 9 16 slices re-ordered */
+    {"LIQ CHOP", {60, 61, 62, 67, 64, 65, 62, 69, 60, 61, 68, 70, 72, 73, 64, 75},  /* 9 liquid break chop */
+     {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
+    {"Y2K STUT", {60, 60, 62, 62, 64, 0, 65, 65, 60, 67, 67, 0, 72, 72, 74, 75},    /* 10 playful micro-stut */
      {1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
-    {"STUTTER", {60, 60, 61, 61, 62, 0, 63, 63, 64, 65, 65, 0, 66, 66, 66, 67},    /* 10 8 slices, repeats */
-     {1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
-    {"SLICES", {60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75},   /* 11 in order */
+    {"SLICES",   {60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75},  /* 11 in order */
      {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
     /* DRUM (General MIDI: 36 kick, 38 snare, 42 closed / 46 open hi-hat) */
-    {"BEAT", {36, 42, 42, 42, 38, 42, 36, 42, 36, 42, 42, 36, 38, 42, 46, 42},     /* 12 */
-     {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
-    /* 16ths up a C minor arpeggio, twice: the line the ARP presets (RAVE, ARP 8BIT, ARP LEAD) suggest
-     * now that the arpeggiator is the track's and a preset no longer switches it on */
-    {"ARP", {48, 51, 55, 60, 63, 67, 72, 75, 48, 51, 55, 60, 63, 67, 72, 75},       /* 13 */
+    {"BOSSA BT", {36, 42, 42, 38, 42, 42, 36, 42, 36, 42, 38, 42, 42, 36, 46, 42},  /* 12 breezy bossa groove */
+     {1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0}},
+    /* 16ths up a shimmering Cmaj9 cascade */
+    {"AERO ARP", {60, 64, 67, 71, 74, 76, 79, 83, 60, 64, 67, 71, 74, 76, 79, 83},  /* 13 */
      {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0}},
 };
 #undef T_
 #define NPATTERNS (sizeof PATTERNS / sizeof PATTERNS[0])
 
-/* the parts at power-on (engine, preset, PATTERNS[n - 1] in the sequencer, 0 = empty: all are): bass, pad, lead, drums */
-static const uint8_t TRK_DEF[NPART][3] = {{0, 4, 0}, {ENGI_FM6, 4, 0}, {3, 0, 0}, {ENGI_DRUM, 0, 0}}; /* ANALOG ACID,
-                                                                       * FM6 PAD (was DIGITAL PAD), LOFI PULSE LD, DRUM KIT */
+/* the parts at power-on (engine, preset, PATTERNS[n - 1] in the sequencer, 0 = empty: all are):
+ * T1 FM6 AQUA TINE, T2 VOICE WII CHOIR, T3 FM6 LIQUID BS, T4 DRUM BOSSA KIT */
+static const uint8_t TRK_DEF[NPART][3] = {{ENGI_FM6, 0, 0}, {5, 0, 0}, {ENGI_FM6, 2, 0}, {ENGI_DRUM, 0, 0}};
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }

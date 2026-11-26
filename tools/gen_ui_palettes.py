@@ -38,33 +38,39 @@ import argparse
 import sys
 from pathlib import Path
 
-# name, color1, color2, color3, primary, secondary (8-bit RGB; stored as RGB565)
+# name, color1, color2, color3, primary, secondary, bg_top, bg_bot (8-bit RGB; stored as RGB565)
 RED, RED_LIGHT = (255, 72, 72), (190, 24, 40)
 PALETTES = [
-    ("GREY",   (14, 14, 14),    (180, 180, 180), (232, 232, 232), RED,       (72, 140, 255)),
-    ("GREEN",  (6, 18, 10),     (84, 214, 120),  (226, 244, 230), RED,       (255, 214, 92)),
-    ("AMBER",  (18, 14, 8),     (255, 168, 40),  (246, 236, 216), RED,       (96, 214, 230)),
-    ("ICE",    (8, 16, 24),     (80, 184, 236),  (228, 240, 248), RED,       (255, 140, 100)),
-    ("VIOLET", (16, 12, 28),    (178, 136, 246), (240, 232, 252), RED,       (110, 228, 168)),
-    ("ROSE",   (24, 10, 18),    (244, 114, 182), (252, 232, 242), RED,       (255, 214, 110)),
-    ("PAPER",  (244, 239, 228), (10, 84, 70),    (34, 30, 24),    RED_LIGHT, (172, 56, 8)),
-    ("HI-CON", (0, 0, 0),       (255, 232, 0),   (255, 255, 255), RED,       (0, 230, 255)),
-    # appended (saved ids are indices: append only). #50, the 0.9 look: true black, green-tinted text and lines
-    # (the derived MID / DIM / LINE are tints of TEXT), phosphor-green values, white for the one active thing
-    ("NIGHT",  (0, 0, 0),       (56, 220, 100),  (150, 230, 170), RED,       (255, 255, 255)),
-    # 1.0.2: black and white (the derived tokens are set, not blended: bw()); the old MONO is GREY (id 0)
-    # 1.8: its primary and secondary GREY's red and blue (were white)
-    ("MONO",   (0, 0, 0),       (255, 255, 255), (255, 255, 255), RED,       (72, 140, 255)),
+    # 0 SKY (default): Bright Daylight Frutiger Aero — cerulean sky to misty aqua, white glass, eco-green accents
+    ("SKY",    (234, 247, 255), (0, 80, 158),    (8, 28, 52),     RED_LIGHT, (0, 114, 58),    (168, 224, 255), (228, 250, 246)),
+    # 1 VISTA: Dark Glass Aero (Windows Vista / PS3 XMB) — sapphire-to-teal aurora, electric cyan & eco-mint
+    ("VISTA",  (6, 18, 34),     (64, 206, 250),  (236, 248, 255), RED,       (88, 236, 138),  (12, 44, 86),    (4, 20, 32)),
+    # 2 MEADOW: Frutiger Eco Daylight — sunlit sky-mint to spring dew, lush emerald values, sky-blue accents
+    ("MEADOW", (236, 251, 240), (4, 90, 42),     (10, 34, 20),    RED_LIGHT, (0, 90, 166),    (178, 236, 212), (240, 252, 234)),
+    # 3 AURORA: Northern Lights Glass — deep night indigo to emerald aurora, glowing aqua-mint & periwinkle
+    ("AURORA", (10, 14, 34),    (76, 224, 186),  (238, 244, 255), RED,       (174, 156, 255), (20, 32, 78),    (6, 36, 44)),
+    # 4 CITRUS: Frutiger Citrus — luminous tropical lagoon mist, rich teal values, glossy tangerine accents
+    ("CITRUS", (238, 251, 248), (0, 88, 94),     (12, 32, 36),    RED_LIGHT, (164, 60, 0),    (168, 236, 232), (248, 246, 226)),
+    # 5 PEARL: Wii / Mac OS X Aqua — luminous porcelain-ice, iconic Aqua cobalt values, cool cyan-teal accents
+    ("PEARL",  (242, 245, 252), (12, 76, 182),   (16, 22, 36),    RED_LIGHT, (0, 102, 120),   (202, 220, 246), (246, 249, 254)),
+    # 6 OCEAN: Dreamcast / Deep Reef — abyssal sapphire to reef teal, shimmering sky blue & warm coral-gold
+    ("OCEAN",  (6, 20, 30),     (76, 196, 246),  (230, 246, 252), RED,       (255, 162, 86),  (10, 50, 76),    (4, 16, 28)),
+    # 7 HI-CON: Accessibility high-contrast dark
+    ("HI-CON", (0, 0, 0),       (255, 232, 0),   (255, 255, 255), RED,       (0, 230, 255),   (0, 0, 0),       (0, 0, 0)),
+    # 8 GREY: Exact grayscale (R = G = B) with red/blue primary/secondary
+    ("GREY",   (14, 14, 14),    (180, 180, 180), (232, 232, 232), RED,       (72, 140, 255),  (14, 14, 14),    (14, 14, 14)),
+    # 9 MONO: Black and white (derived tokens set, not blended)
+    ("MONO",   (0, 0, 0),       (255, 255, 255), (255, 255, 255), RED,       (72, 140, 255),  (0, 0, 0),       (0, 0, 0)),
 ]
 BW = "MONO"
 BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM LINE RAISE LANE
-# the 20 palettes of the earlier firmware (index order) -> the new palette
+# the 20 palettes of earlier firmware (index order) -> FRUTI palette
 OLD = ["GREEN", "AMBER", "CYAN", "RED", "MONO", "VIOLET", "PINK", "ICE", "WARM", "OCEAN", "DUSK", "HI-CON",
        "LIGHT", "PAPER", "SKY", "MINT", "LILAC", "ROSE", "SAND", "L-HICON"]
-OLD_TO_NEW = {"GREEN": "GREEN", "AMBER": "AMBER", "CYAN": "ICE", "RED": "ROSE", "MONO": "GREY", "VIOLET": "VIOLET",
-              "PINK": "ROSE", "ICE": "ICE", "WARM": "AMBER", "OCEAN": "ICE", "DUSK": "VIOLET", "HI-CON": "HI-CON",
-              "LIGHT": "PAPER", "PAPER": "PAPER", "SKY": "PAPER", "MINT": "PAPER", "LILAC": "PAPER", "ROSE": "PAPER",
-              "SAND": "PAPER", "L-HICON": "HI-CON"}
+OLD_TO_NEW = {"GREEN": "MEADOW", "AMBER": "CITRUS", "CYAN": "VISTA", "RED": "OCEAN", "MONO": "GREY", "VIOLET": "AURORA",
+              "PINK": "CITRUS", "ICE": "VISTA", "WARM": "CITRUS", "OCEAN": "OCEAN", "DUSK": "AURORA", "HI-CON": "HI-CON",
+              "LIGHT": "PEARL", "PAPER": "PEARL", "SKY": "SKY", "MINT": "MEADOW", "LILAC": "PEARL", "ROSE": "CITRUS",
+              "SAND": "PEARL", "L-HICON": "HI-CON"}
 PAL_TAG = 64                       # stored id = PAL_TAG + index; below 20: an old id
 OK_DARK, OK_LIGHT = (84, 214, 120), (20, 140, 60)   # 1.8: the battery on USB power (src/gfx.c T_OK), by BG
 REC_DARK, REC_LIGHT = RED, RED_LIGHT        # (CUSTOM migrated from the five of 1.6 and before: its primary)
@@ -124,7 +130,7 @@ def contrast(a, b):
 
 def derive(p):
     name, *cols = p
-    c1, c2, c3, pri, sec = (to565(c, name == BW) for c in cols)
+    c1, c2, c3, pri, sec, btop, bbot = (to565(c, name == BW) for c in cols)
     mono = name == "GREY"
     bg, text, theme = c1, c3, c2
     surf = bg if name == BW else mix(c1, c2, PCT["SURF"], mono)
@@ -132,7 +138,7 @@ def derive(p):
              mid=mix(bg, text, PCT["MID"], mono), dim=mix(bg, text, PCT["DIM"], mono),
              line=mix(bg, text, PCT["LINE"], mono), sel=mix(bg, theme, PCT["SEL"], mono),
              tint=mix(bg, theme, PCT["TINT"], mono), raise_=mix(surf, text, RAISE_PCT, mono),
-             key=mix(bg, text, PCT["KEY"], mono))
+             key=mix(bg, text, PCT["KEY"], mono), btop=btop, bbot=bbot)
     d["ink"] = bg
     d["light"] = luma(bg) > 128
     if name == BW:                     # src/gfx.c palette_set: set, not blended
@@ -143,6 +149,7 @@ def derive(p):
 
 # (foreground, background, minimum contrast, why)
 CHECKS = [("text", "bg", 12.0, "body text"), ("text", "surf", 9.0, "body text on a surface"),
+          ("text", "btop", 7.0, "header text on Aero top backdrop"), ("text", "bbot", 9.0, "footer text on Aero bottom backdrop"),
           ("mid", "bg", 5.0, "labels"), ("mid", "surf", 4.0, "labels on a surface"),
           ("dim", "bg", 2.2, "inactive (not read)"), ("line", "bg", 1.25, "1 px dividers"),
           ("theme", "bg", 4.5, "values, curves"), ("theme", "surf", 4.5, "values on a surface"),
@@ -161,7 +168,8 @@ def main():
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     fails = []
-    assert PALETTES[0][0] == "GREY" and len(OLD) == 20 and len(PALETTES) <= 63
+    names = [p[0] for p in PALETTES]
+    assert "GREY" in names and BW in names and len(OLD) == 20 and len(PALETTES) <= 63
     rows = [derive(p) for p in PALETTES]
     for name, d in rows:
         if name == "GREY":
@@ -186,15 +194,16 @@ def main():
             print(f"{name:8s} " + " ".join(f"{contrast(d[f], d[b]):5.1f}".ljust(12) for f, b, _, _ in CHECKS))
         print("minimum  " + " ".join(f"{lim:<12.2f}" for _, _, lim, _ in CHECKS))
     if a.out:
-        names = [p[0] for p in PALETTES]
-        out = ["/* generated by tools/gen_ui_palettes.py: the UI palettes (5 colours each, the rest derived) */",
+        out = ["/* generated by tools/gen_ui_palettes.py: FRUTI Aero UI palettes (5 base colours + Aero backdrop stops) */",
                "#pragma once", "#include <stdint.h>", "",
-               "/* ui_pal_t {name, color1, color2, color3, primary, secondary} (src/gfx.c) */",
+               "/* ui_pal_t {name, color1, color2, color3, primary, secondary, bg_top, bg_bot} (src/gfx.c) */",
                "static const ui_pal_t UI_PALETTES[] = {"]
         for p in PALETTES:
             v = [to565(c, p[0] == BW) for c in p[1:]]
             out.append(f'    {{"{p[0]}", ' + ", ".join(f"0x{x:04x}" for x in v) + "},")
-        out += ["};", f"#define UI_NPALETTES {len(PALETTES)}u", "#define UI_GREY_INDEX 0u",
+        out += ["};", f"#define UI_NPALETTES {len(PALETTES)}u",
+                "#define UI_DEFAULT_INDEX 0u            /* SKY: Bright Daylight Frutiger Aero default */",
+                f"#define UI_GREY_INDEX {names.index('GREY')}u",
                 f"#define UI_BW_INDEX {names.index(BW)}u          /* MONO: black and white (src/gfx.c palette_set) */",
                 f"#define UI_BW_GREY 0x{to565(BW_GREY):04x}u          /* MONO's one grey: DIM LINE RAISE LANE */",
                 f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + index; below 20: an old id */"]

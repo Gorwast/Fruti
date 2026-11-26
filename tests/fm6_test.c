@@ -269,7 +269,7 @@ static void retrigger(void)
         static int32_t blk[CTL];
         double prev = 0, maxstep = 0, at = 0;
         uint32_t k;
-        fm6_unpack(FM6_FACTORY[6], base);              /* ORGAN: sustained */
+        fm6_unpack(FM6_FACTORY[4], base);              /* SKY PAD: sustained */
         setup(base, 0);
         trk_note_on(&trk[0], 60, 100);
         for (i = 0; i < FS / 2u / CTL; i++) {
@@ -431,7 +431,7 @@ static void macros(void)
         trk[0].p[P_E7] = 4;
         fm6_poll();
         check("SLOT F5 loads the fifth factory patch (main loop)", fm6_slot[0] == 4u &&
-              !memcmp(fm6_patch[0] + FP_NAME, "SOFT PAD  ", 10));
+              !memcmp(fm6_patch[0] + FP_NAME, "SKY PAD   ", 10));
         trk[0].p[P_E7] = FM6_OWN;
         fm6_poll();
         check("SLOT back to OWN: the own patch again", fm6_slot[0] == FM6_OWN && !memcmp(fm6_patch[0], own, FP_SIZE));

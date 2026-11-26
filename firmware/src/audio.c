@@ -42,6 +42,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 {
     uint32_t i;
     mix_block(out, n);
+    chime_render(out, n);                               /* FRUTI power-on chime (click.c): zero cost once silent */
 #if FELUCCA_UAC
     if (uac.feed)                                       /* the USB audio input: the same master output */
         uac_tap_q15(out, n);

@@ -14,6 +14,8 @@ static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) *
 static void lcd_wake_now(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+{ (void)x; (void)y; (void)w; (void)h; (void)c; }
 #include "../firmware/src/gfx.c"
 
 #define SHEET_W 960u
@@ -47,10 +49,9 @@ int main(int argc, char **argv)
     static const uint8_t pd[] = {0x08, 0xf0};
     const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, pd, 0, 0, 0};
     double worst = 100;
-    assert(NPALETTES == 10u && !strcmp(UI_PALETTES[0].name, "GREY") && !strcmp(UI_PALETTES[7].name, "HI-CON") &&
-           !strcmp(UI_PALETTES[8].name, "NIGHT") && !strcmp(UI_PALETTES[9].name, "MONO") && UI_BW_INDEX == 9u);
-    /* (#50, 1.0.2: appended, the ids stay; GREY is the MONO of 1.0.1, id 0) */
-    for (unsigned st = ST_FLAT; st <= ST_LINE; st++) {   /* MONO: every token black or white (but its two colours), in FLAT and LINE */
+    assert(NPALETTES == 10u && !strcmp(UI_PALETTES[0].name, "SKY") && !strcmp(UI_PALETTES[7].name, "HI-CON") &&
+           !strcmp(UI_PALETTES[8].name, "GREY") && !strcmp(UI_PALETTES[9].name, "MONO") && UI_GREY_INDEX == 8u && UI_BW_INDEX == 9u);
+    for (unsigned st = ST_AERO; st <= ST_LINE; st++) {   /* MONO: every token black or white (but its two colours), in AERO, FLAT and LINE */
         uint16_t *tok = &ux.bg;
         ux.style = (uint8_t)st;
         palette_set(UI_BW_INDEX);
@@ -92,7 +93,7 @@ int main(int argc, char **argv)
         if (min < worst) worst = min;
         printf("%-7s text %.1f:1, labels %.1f:1, values %.1f:1, selection %.1f:1\n", UI_PALETTES[p].name,
                contrast(T_TEXT, T_BG), contrast(T_MID, T_BG), contrast(T_THEME, T_BG), contrast(T_INK, T_SEL));
-        assert((p == 6u) == ux.light);                         /* PAPER is the light one */
+        assert((p == 0u || p == 2u || p == 4u || p == 5u) == ux.light);   /* SKY, MEADOW, CITRUS, PEARL are light */
         assert(T_REC == UI_PALETTES[p].primary && T_ACCENT == UI_PALETTES[p].secondary && T_WARN == T_REC);
         assert(T_BG == UI_PALETTES[p].c1 && T_THEME == UI_PALETTES[p].c2 && T_TEXT == UI_PALETTES[p].c3);
         /* the blend: transparent, solid and an edge between the two, on two backgrounds */

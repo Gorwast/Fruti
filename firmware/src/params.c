@@ -201,13 +201,13 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CLOCK] = PE("CLK", N_CLOCK, 0),
     [G_TUNE] = PD("TUNE", F_INT, -50, 50, 0),     /* cents; edited on MENU > AUDIO TUNE (1.2: menu_items.c MI_TUNE) */
     [G_DTIME] = PE("TIME", N_DTIME, 1),
-    [G_DFDBK] = PD("FDBK", F_PCT, 0, 120, 60),
-    [G_DCOLOR] = PD("COLR", F_PCT, 0, 127, 70),
-    [G_DMIX] = PD("MIX", F_PCT, 0, 127, 90),
-    [G_RSIZE] = PD("SIZE", F_PCT, 0, 127, 90),
-    [G_RDAMP] = PD("DAMP", F_PCT, 0, 127, 60),
-    [G_CRATE] = PD("CRT", F_LFOHZ, 0, 127, 40),
-    [G_CDEPTH] = PD("CDP", F_PCT, 0, 127, 60),
+    [G_DFDBK] = PD("FDBK", F_PCT, 0, 120, 52),
+    [G_DCOLOR] = PD("COLR", F_PCT, 0, 127, 94),
+    [G_DMIX] = PD("MIX", F_PCT, 0, 127, 96),
+    [G_RSIZE] = PD("SIZE", F_PCT, 0, 127, 102),
+    [G_RDAMP] = PD("DAMP", F_PCT, 0, 127, 42),
+    [G_CRATE] = PD("CRT", F_LFOHZ, 0, 127, 32),
+    [G_CDEPTH] = PD("CDP", F_PCT, 0, 127, 76),
     /* G_MIDI, G_SYNC, G_INFO: the old SYSTEM page's (gone in 1.2), on no page: MIDI's value was never read (its card
      * showed the USB state), SYNC was a placeholder, CPU a reading; the USB state and the CPU load are MENU > SYSTEM >
      * INFO's now (ui_menu.c). Kept: the ids and G_COUNT are fixed by the formats and the protocol */

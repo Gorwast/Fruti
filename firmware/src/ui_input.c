@@ -1907,11 +1907,11 @@ static void ui_input(void)
 #define SETUP_GIVE_UP(t0) (fm1_ms - (t0) > SETUP_IDLE_MS || fm1_in.notes != 0u)
 static void setup_title(void)
 {
-    lcd_fill(0, 0, 240, 240, T_BG);
+    lcd_fill_bg(0, 0, 240, 240);
     {   /* the title with its icon (the menu row's), centred together; M from y 8 as before */
         const char *t = "HARDWARE CALIBRATION";
         int32_t x = (240 - (16 + 6 + text_w(&AF_M, t))) / 2;
-        cv_begin(240, 24, T_BG);
+        cv_begin_y(240, 24, T_BG, 5);
         GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_N(2), "calibration title centred");
         GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V | AL_PASS,
                        "header icon on its title's line");
@@ -1980,12 +1980,12 @@ static void panel_setup(void)
         fm1_enc_take(e);
     }
     panel.magic = PANEL_MAGIC;
-    lcd_fill(0, 0, 240, 240, T_BG);
+    lcd_fill_bg(0, 0, 240, 240);
     ui.force = 1;
     return;
 timeout:
     panel = old;
-    lcd_fill(0, 0, 240, 240, T_BG);
+    lcd_fill_bg(0, 0, 240, 240);
     ui.force = 1;
     ui_message("SETUP CANCELLED");
 }

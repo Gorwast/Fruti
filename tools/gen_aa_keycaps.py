@@ -32,8 +32,8 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aa_raster as ar  # noqa: E402
 
-FONT = str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "InterTight[wght].ttf")
-KC_PX, KC_WGHT = 9, 600          # the label: Inter Tight 9 px / 600 (caps 7 rows)
+FONT = str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "PTSans-Bold.ttf")
+KC_PX, KC_WGHT = 9, 0            # the label: PT Sans Bold 9 px (caps 7 rows)
 KC_H, KC_R, KC_PAD = 13, 4, 3    # the pill: 13 px tall, radius 4, 3 px each side of the label's ink
 KC_BASE = 10                     # baseline row: the caps on rows 3 .. 9
 
@@ -76,6 +76,12 @@ def keycap(font, label):
     ImageDraw.Draw(img).text((2 * KC_PAD + (tw - font.getlength(label)) / 2, KC_BASE), label, font=font, fill=255,
                              anchor="ls")
     src = img.tobytes()
+    # Keep descender tails (like PT Sans Bold 'Q' in SEQ) within 1 px below baseline so pills stay vertically centred
+    src_b = bytearray(src)
+    for y in range(KC_BASE + 1, KC_H):
+        for x in range(sw):
+            src_b[y * sw + x] = 0
+    src = bytes(src_b)
     cols = [x for x in range(sw) if any(src[y * sw + x] >= INK_MIN for y in range(KC_H))]
     w = cols[-1] + 1 - cols[0] + 2 * KC_PAD
     dx = cols[0] - KC_PAD                         # source column of the pill's column 0
@@ -114,7 +120,7 @@ def knob_quadrant(r):
 
 def main():
     out = Path(sys.argv[1])
-    font = ar.open_font(FONT + f"@{KC_WGHT}", KC_PX)
+    font = ar.open_font(FONT + (f"@{KC_WGHT}" if KC_WGHT else ""), KC_PX)
     data, rows = bytearray(), []
     for cname, label in LABELS:
         w, b = keycap(font, label)

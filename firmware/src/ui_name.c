@@ -342,7 +342,7 @@ static void nm_draw_field(void)
 {
     char b[24];
     uint32_t i, empty = nm.len == 0u;
-    cv_begin(240, CARD_H, T_BG);
+    cv_begin_y(240, CARD_H, T_BG, Y_LABEL);
     cv_rrect(3, 0, 234, CARD_H, 4, T_SURF, T_BG);
     nm_title(b);
     cv_text_on(9, 2, &AF_S, b, T_MID, T_SURF);
@@ -381,7 +381,7 @@ static void nm_draw_panel(void)
 {
     static const char *const FN[5] = {"F#", "G#", "A#", "C#", "D#"};
     uint32_t i;
-    cv_begin(240, H_GRAPH, T_BG);
+    cv_begin_y(240, H_GRAPH, T_BG, Y_GRAPH);
     cv_rrect(3, 0, 234, H_GRAPH, 5, T_SURF, T_BG);
     cv_bg = T_SURF;
     if (nm.key) {                                      /* the cycling key's characters: typed THEME, next ACCENT */
@@ -438,7 +438,7 @@ static void nm_draw_foot(void)
     b[0] = (khint_t){KC_K1, "MOVE"};
     b[1] = (khint_t){KC_K2, "CHAR"};
     b[2] = (khint_t){KC_KEYS, "TYPE"};
-    cv_begin(240, H_FOOT, T_BG);
+    cv_begin_y(240, H_FOOT, T_BG, Y_FOOT);
     cv_key_row(8, 232, 2, a, 3, ok ? 7u : 6u, T_BG);
     cv_key_row(8, 232, 21, b, 3, 7u, T_BG);
     cv_blit(0, Y_FOOT);

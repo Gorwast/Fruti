@@ -71,6 +71,10 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"Emilie Gillet / MIT", MC_TEXT},
     {"https://github.com/pichenettes/eurorack", MC_URL},
     {"", MC_TEXT},
+    {"PT SANS", MC_TITLE},
+    {"ParaType / SIL OFL 1.1", MC_TEXT},
+    {"https://company.paratype.com/pt-sans-pt-serif", MC_URL},
+    {"", MC_TEXT},
     {"INTER TIGHT", MC_TITLE},
     {"The Inter Project Authors", MC_TEXT},
     {"SIL Open Font License 1.1", MC_TEXT},
@@ -122,11 +126,11 @@ static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
     if (draw) {
-        cv_text(6, y + 2, &AF_L, "FELUCCA", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Multi-engine synthesizer", T_TEXT);
+        cv_text(6, y + 2, &AF_L, "FRUTI", T_THEME);
+        cv_text(6, y + 38, &AF_S, "Frutiger Aero synth for FM-1", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
-        cv_text(6, y + 82, &AF_S, "(C) 2026 Leo Kuroshita", T_TEXT);
+        cv_text(6, y + 82, &AF_S, "Based on Felucca v1.8.3", T_TEXT);
         cv_text(6, y + 100, &AF_S, "H\xFCgelton Instruments", T_TEXT);
         cv_text(6, y + 118, &AF_S, "GPL-3.0-only", T_TEXT);
         cv_text(6, y + 138, &AF_S, "hugelton.github.io", T_MID);
@@ -162,7 +166,7 @@ static void menu_dots(void);
 /* the menu's header (0..24): its icon and title, the REC mark, the way back (the tabs: HOME CLOSE before the dots) */
 static void menu_head(void)
 {
-    cv_begin(240, H_HEAD, T_BG);
+    cv_begin_y(240, H_HEAD, T_BG, Y_HEAD);
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
     GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
@@ -264,7 +268,7 @@ static void menu_tabs(void)                            /* (in screen rows: cv_oy
     int32_t a[MTAB_COUNT], x[MTAB_COUNT], w[MTAB_COUNT];
     uint32_t k;
     mt_layout(a, x, w);
-    if (ux.style)                                      /* LINE: a rule under the tabs */
+    if (ux.style == ST_LINE)                           /* LINE: a rule under the tabs */
         cv_rule(4, MP_Y - 3, 232, 1);
     for (k = 0; k < MTAB_COUNT; k++) {
         int on = k == (uint32_t)((mt.pos + MT_ONE / 2) / MT_ONE);   /* (half way, the shown look moves over) */
@@ -313,7 +317,7 @@ static void menu_row(uint32_t k, uint32_t row)
     if (sel)
         cv_rrect(MR_X, y, MR_W, h, 6, T_THEME, T_SURF);
     else if (k && row - 1u != ui.menu_sel)             /* a rule from the row above (none beside the selected one) */
-        cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style ? T_RULE : T_LINE);
+        cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style == ST_LINE ? T_RULE : T_LINE);
     GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
     cv_text_on(MR_LX, vy, &AF_M, MI_NAME[row], fg, bg);
     if (row == MI_LCLEAR) {                            /* LEARN CLEAR (1.5): how many CCs are learned, "NONE" */
@@ -388,12 +392,12 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
     uint32_t k;
     char cpu[8];
     fmt_int(cpu, info.cpu);
-    if (!ux.style)                                     /* FLAT: the rows' panel */
+    if (ux.style != ST_LINE)                           /* AERO / FLAT: the rows' panel */
         cv_rrect(4, INFO_Y, 232, (int32_t)INFO_N * (h + 2) - 2 + 2 * MP_PAD, 8, T_SURF, T_BG);
     for (k = 0; k < INFO_N; k++) {
         int32_t y = INFO_Y + MP_PAD + (int32_t)k * (h + 2), vy = y + CAP_IN(M, h);
         if (k)
-            cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style ? T_RULE : T_LINE);
+            cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style == ST_LINE ? T_RULE : T_LINE);
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "info row name centred up/down");
         cv_text_on(MR_LX, vy, &AF_M, LBL[k], T_TEXT, T_SURF);
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "info row value centred up/down");
@@ -435,7 +439,7 @@ static void draw_menu(void)
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) + (ui.menu == 3 ? info_sig() * 2654435761u : 0u);
     if (!ui.force && sig == ui.menu_sig) {
         if (ui.menu == 1 && mt.pos != pos0) {          /* only the tabs slid: their strip */
-            cv_begin(240, MP_Y - H_HEAD, T_BG);
+            cv_begin_y(240, MP_Y - H_HEAD, T_BG, H_HEAD);
             cv_oy = -H_HEAD;
             menu_tabs();
             cv_oy = 0;
@@ -448,7 +452,7 @@ static void draw_menu(void)
     if (ui.menu == 3) {                                /* INFO: its rows in the first band, the second clear */
         for (pass = 0; pass < 2u; pass++) {
             uint32_t top_y = pass ? 132u : (uint32_t)H_HEAD;
-            cv_begin(240, pass ? 240u - 132u : 132u - H_HEAD, T_BG);
+            cv_begin_y(240, pass ? 240u - 132u : 132u - H_HEAD, T_BG, (int32_t)top_y);
             cv_oy = -(int32_t)top_y;
             if (!pass)
                 info_rows();
@@ -462,7 +466,7 @@ static void draw_menu(void)
         int32_t thumb = MENU_DOC_H * MENU_DOC_H / (max + MENU_DOC_H);
         if (thumb < 12) thumb = 12;
         for (pass = 0; pass < 2u; pass++) {
-            cv_begin(240, pass ? MENU_DOC_H - 124u : 124u, T_BG);
+            cv_begin_y(240, pass ? MENU_DOC_H - 124u : 124u, T_BG, (int32_t)(H_HEAD + pass * 124u));
             cv_oy = pass ? -124 : 0;
             cv_scroll = 1;
             menu_document(-scroll, 1);
@@ -472,7 +476,7 @@ static void draw_menu(void)
             cv_oy = 0;
             cv_blit(0, H_HEAD + pass * 124u);
         }
-        cv_begin(240, 240 - (H_HEAD + MENU_DOC_H), T_BG);
+        cv_begin_y(240, 240 - (H_HEAD + MENU_DOC_H), T_BG, H_HEAD + MENU_DOC_H);
         cv_key_hint(8, 4, KC_PRESETS, "SCROLL", 1, T_BG);
         cv_blit(0, H_HEAD + MENU_DOC_H);
         return;
@@ -482,11 +486,11 @@ static void draw_menu(void)
     split = menu_split(n);
     for (pass = 0; pass < 2u; pass++) {
         int32_t top_y = pass ? (int32_t)split : H_HEAD;
-        cv_begin(240, pass ? 240u - split : split - H_HEAD, T_BG);
+        cv_begin_y(240, pass ? 240u - split : split - H_HEAD, T_BG, top_y);
         cv_oy = -top_y;                               /* drawn in screen rows */
         if (!pass)
             menu_tabs();
-        if (!ux.style)                                /* FLAT: the rows' panel */
+        if (ux.style != ST_LINE)                      /* AERO / FLAT: the rows' panel */
             cv_rrect(4, MP_Y, 232, mr_y(n) - mr_gap() + MP_PAD - MP_Y, 8, T_SURF, T_BG);
         for (k = 0; k < n; k++)
             if (mr_y(k) + mr_h() > top_y && mr_y(k) - 1 < top_y + (int32_t)cv_h)

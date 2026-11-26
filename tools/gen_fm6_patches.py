@@ -52,72 +52,81 @@ def pack(v):
 
 INIT = voice("INIT VOICE", 1, [op(ol=99)] + [op() for _ in range(5)], lpms=3)
 
-# OP1..OP6. Algorithm 5 = three pairs (1<-2, 3<-4, 5<-6 with the feedback), 32 = six carriers.
+# FRUTI Frutiger Aero 6-op FM6 factory patches (OP1..OP6).
+# Algorithm 5 = three pairs (1<-2, 3<-4, 5<-6 with feedback), 32 = six carriers.
 PATCHES = [
-    ("TINE EP", voice("TINE EP", 5, [
-        op(r=(96, 25, 25, 67), l=(99, 75, 0, 0), ol=98, kvs=2, rs=3),
-        op(r=(95, 50, 35, 78), l=(99, 75, 0, 0), ol=58, kvs=7, rs=3),
-        op(r=(95, 20, 20, 50), l=(99, 95, 0, 0), ol=90, kvs=2, det=8, rs=2),
-        op(r=(97, 62, 40, 60), l=(99, 60, 0, 0), ol=68, fc=14, kvs=6, rs=3),
-        op(r=(95, 30, 20, 60), l=(99, 90, 0, 0), ol=78, det=6, kvs=1),
-        op(r=(95, 40, 30, 60), l=(99, 80, 0, 0), ol=52, kvs=3)],
-        fb=3, lfs=34, lfd=33, lfw=4, lpms=2)),
-    ("BELL", voice("GLASS BELL", 5, [
-        op(r=(99, 40, 25, 35), l=(99, 80, 0, 0), ol=96, kvs=1),
-        op(r=(99, 35, 25, 35), l=(99, 70, 0, 0), ol=78, fc=3, ff=50, kvs=3),
-        op(r=(99, 45, 30, 40), l=(99, 70, 0, 0), ol=84, fc=2, ff=38, det=9, kvs=1),
-        op(r=(99, 50, 30, 40), l=(99, 60, 0, 0), ol=70, fc=5, kvs=3),
-        op(r=(99, 60, 40, 45), l=(99, 50, 0, 0), ol=78, fc=5, ff=40, det=5),
-        op(r=(99, 60, 40, 45), l=(99, 50, 0, 0), ol=60)],
+    # F1: Iconic glassy Wii/DX7 crystalline tine electric piano (power-on Track 1)
+    ("AQUA TINE", voice("AQUA TINE", 5, [
+        op(r=(96, 26, 24, 64), l=(99, 78, 0, 0), ol=98, kvs=2, rs=3),
+        op(r=(96, 52, 36, 76), l=(99, 72, 0, 0), ol=56, kvs=6, rs=3),
+        op(r=(96, 22, 20, 52), l=(99, 94, 0, 0), ol=91, kvs=2, det=9, rs=2),
+        op(r=(98, 66, 44, 62), l=(99, 64, 0, 0), ol=74, fc=14, kvs=6, rs=3),
+        op(r=(95, 28, 22, 58), l=(99, 92, 0, 0), ol=82, det=5, kvs=1),
+        op(r=(95, 42, 32, 60), l=(99, 80, 0, 0), ol=54, fc=2, kvs=3)],
+        fb=2, lfs=32, lfd=28, lfw=4, lpms=2)),
+    # F2: Sparkling translucent glass droplet / chime bell
+    ("GLASS BELL", voice("GLASS BELL", 5, [
+        op(r=(99, 42, 26, 36), l=(99, 82, 0, 0), ol=96, kvs=1),
+        op(r=(99, 38, 26, 36), l=(99, 72, 0, 0), ol=76, fc=3, ff=50, kvs=3),
+        op(r=(99, 46, 30, 40), l=(99, 74, 0, 0), ol=86, fc=2, ff=25, det=9, kvs=1),
+        op(r=(99, 54, 32, 42), l=(99, 62, 0, 0), ol=72, fc=5, kvs=3),
+        op(r=(99, 62, 42, 46), l=(99, 55, 0, 0), ol=80, fc=4, ff=12, det=5),
+        op(r=(99, 64, 42, 46), l=(99, 50, 0, 0), ol=62, fc=7)],
         fb=0, lpms=0)),
-    ("FM BASS", voice("ROUND BASS", 5, [
-        op(r=(99, 40, 30, 75), l=(99, 85, 70, 0), ol=99, kvs=2),
-        op(r=(99, 60, 40, 75), l=(99, 72, 55, 0), ol=80, kvs=5),
-        op(r=(99, 55, 40, 75), l=(99, 70, 50, 0), ol=80, det=8, kvs=1),
-        op(r=(99, 72, 50, 75), l=(99, 65, 40, 0), ol=78, fc=2, kvs=6),
-        op(ol=0),
+    # F3: Smooth punchy 2000s liquid DnB & lounge FM bass (power-on Track 3)
+    ("LIQUID BS", voice("LIQUID BS", 5, [
+        op(r=(99, 44, 32, 74), l=(99, 86, 74, 0), ol=99, kvs=2),
+        op(r=(99, 64, 44, 76), l=(99, 70, 52, 0), ol=78, kvs=5),
+        op(r=(99, 58, 42, 74), l=(99, 74, 56, 0), ol=82, det=8, kvs=1),
+        op(r=(99, 76, 54, 76), l=(99, 62, 36, 0), ol=76, fc=2, kvs=6),
+        op(r=(99, 52, 36, 72), l=(99, 80, 68, 0), ol=72, fc=0, det=6),
+        op(ol=0)],
+        fb=1, lpms=0)),
+    # F4: Playful glossy Wii / Mii Channel marimba
+    ("WII MARIMB", voice("WII MARIMB", 5, [
+        op(r=(99, 50, 38, 56), l=(99, 0, 0, 0), ol=99, kvs=2, rs=2),
+        op(r=(99, 78, 54, 62), l=(99, 0, 0, 0), ol=72, fc=4, kvs=5, rs=3),
+        op(r=(99, 68, 48, 58), l=(99, 0, 0, 0), ol=76, fc=4, det=8, kvs=3, rs=3),
+        op(r=(99, 82, 54, 62), l=(99, 0, 0, 0), ol=48, fc=1, kvs=3, rs=3),
+        op(r=(99, 56, 40, 58), l=(99, 0, 0, 0), ol=68, fc=2, det=6, kvs=2),
         op(ol=0)],
         fb=0, lpms=0)),
-    ("BRASS", voice("BRASS SECT", 5, [
-        op(r=(65, 50, 40, 60), l=(99, 92, 90, 0), ol=98, kvs=1),
-        op(r=(55, 50, 40, 60), l=(99, 88, 85, 0), ol=80, kvs=3),
-        op(r=(62, 50, 40, 60), l=(99, 92, 90, 0), ol=92, det=9, kvs=1),
-        op(r=(50, 50, 40, 60), l=(99, 88, 85, 0), ol=78, kvs=3),
-        op(r=(62, 50, 40, 60), l=(99, 92, 90, 0), ol=88, det=5, kvs=1),
-        op(r=(52, 50, 40, 60), l=(99, 85, 82, 0), ol=72, kvs=2)],
-        fb=5, pr=(80, 60, 99, 60), pl=(46, 50, 50, 50), lfs=33, lfd=50, lpmd=6, lfw=4, lpms=3)),
-    ("PAD", voice("SOFT PAD", 5, [
-        op(r=(40, 30, 40, 40), l=(99, 95, 90, 0), ol=92, det=5),
-        op(r=(35, 30, 40, 40), l=(85, 90, 80, 0), ol=60, kvs=1),
-        op(r=(40, 30, 40, 40), l=(99, 95, 90, 0), ol=92, det=10),
-        op(r=(30, 25, 40, 40), l=(80, 90, 85, 0), ol=55, fc=2, kvs=1),
-        op(r=(38, 30, 40, 40), l=(99, 95, 90, 0), ol=80, fc=2),
-        op(r=(35, 30, 40, 40), l=(85, 90, 85, 0), ol=50)],
-        fb=2, lfs=30, lfd=60, lpmd=4, lfw=4, lpms=2)),
-    ("MARIMBA", voice("WOOD BARS", 5, [
-        op(r=(99, 52, 40, 55), l=(99, 0, 0, 0), ol=99, kvs=2, rs=2),
-        op(r=(99, 75, 50, 60), l=(99, 0, 0, 0), ol=70, fc=4, kvs=5, rs=3),
-        op(r=(99, 70, 50, 60), l=(99, 0, 0, 0), ol=72, fc=4, kvs=3, rs=3),
-        op(r=(99, 80, 50, 60), l=(99, 0, 0, 0), ol=45, kvs=3, rs=3),
-        op(ol=0),
+    # F5: Shimmering Windows Vista daylight sky glass pad
+    ("SKY PAD", voice("SKY PAD", 5, [
+        op(r=(38, 28, 38, 38), l=(99, 96, 92, 0), ol=92, det=4),
+        op(r=(34, 28, 38, 38), l=(86, 92, 82, 0), ol=58, kvs=1),
+        op(r=(38, 28, 38, 38), l=(99, 96, 92, 0), ol=92, det=11),
+        op(r=(30, 24, 38, 38), l=(82, 90, 86, 0), ol=56, fc=2, kvs=1),
+        op(r=(36, 28, 38, 38), l=(99, 94, 90, 0), ol=82, fc=2, det=8),
+        op(r=(34, 28, 38, 38), l=(86, 90, 84, 0), ol=54, fc=3)],
+        fb=2, lfs=28, lfd=55, lpmd=5, lfw=4, lpms=2)),
+    # F6: Bubbly aquatic water-drop pluck with subtle upward pitch blip
+    ("DROPLET", voice("DROPLET", 5, [
+        op(r=(99, 54, 36, 62), l=(99, 48, 0, 0), ol=98, kvs=2, rs=2),
+        op(r=(99, 76, 46, 64), l=(99, 32, 0, 0), ol=74, fc=3, kvs=5, rs=3),
+        op(r=(99, 64, 42, 62), l=(99, 34, 0, 0), ol=78, fc=2, det=9, kvs=2, rs=2),
+        op(r=(99, 80, 48, 64), l=(99, 28, 0, 0), ol=64, fc=5, kvs=4, rs=3),
+        op(r=(99, 58, 38, 60), l=(99, 40, 0, 0), ol=68, det=5),
         op(ol=0)],
-        fb=0, lpms=0)),
-    ("ORGAN", voice("DRAWBARS", 32, [
-        op(r=(99, 99, 99, 85), l=(99, 99, 99, 0), ol=90),
-        op(r=(99, 99, 99, 85), l=(99, 99, 99, 0), ol=84, fc=0),
-        op(r=(99, 99, 99, 85), l=(99, 99, 99, 0), ol=86, fc=2),
-        op(r=(99, 99, 99, 85), l=(99, 99, 99, 0), ol=76, fc=3),
-        op(r=(99, 99, 99, 85), l=(99, 99, 99, 0), ol=78, fc=4),
-        op(r=(99, 99, 99, 85), l=(99, 99, 99, 0), ol=72, fc=1, ff=50)],
-        fb=0, lfs=60, lpmd=3, lfw=4, lpms=3)),
-    ("PLUCK", voice("NYLON PICK", 5, [
-        op(r=(99, 45, 30, 60), l=(99, 60, 0, 0), ol=98, kvs=2, rs=2),
-        op(r=(99, 70, 40, 60), l=(99, 40, 0, 0), ol=76, fc=3, kvs=4, rs=2),
-        op(r=(99, 60, 40, 60), l=(99, 30, 0, 0), ol=74, fc=2, det=8, kvs=2, rs=2),
-        op(r=(99, 75, 40, 60), l=(99, 30, 0, 0), ol=68, kvs=3, rs=2),
-        op(ol=0),
-        op(ol=0)],
-        fb=0, lpms=0)),
+        fb=0, pr=(99, 84, 99, 99), pl=(42, 50, 50, 50), lpms=0)),
+    # F7: Crystalline Aero harp / celesta keys
+    ("AERO HARP", voice("AERO HARP", 5, [
+        op(r=(99, 42, 28, 52), l=(99, 64, 0, 0), ol=96, kvs=2, rs=2),
+        op(r=(99, 68, 42, 56), l=(99, 44, 0, 0), ol=70, fc=2, kvs=4, rs=2),
+        op(r=(99, 50, 34, 54), l=(99, 58, 0, 0), ol=86, fc=2, det=9, kvs=2, rs=2),
+        op(r=(99, 72, 46, 58), l=(99, 38, 0, 0), ol=68, fc=7, kvs=5, rs=3),
+        op(r=(99, 46, 30, 52), l=(99, 52, 0, 0), ol=74, det=5, kvs=1),
+        op(r=(99, 70, 44, 58), l=(99, 36, 0, 0), ol=56, fc=3, kvs=3)],
+        fb=1, lfs=36, lfd=25, lpmd=2, lfw=4, lpms=1)),
+    # F8: Bright glossy console / gadget UI notification chime
+    ("UI CHIME", voice("UI CHIME", 32, [
+        op(r=(99, 48, 32, 44), l=(99, 70, 0, 0), ol=94, fc=1, kvs=2),
+        op(r=(99, 52, 34, 46), l=(99, 65, 0, 0), ol=84, fc=2, det=8, kvs=2),
+        op(r=(99, 58, 38, 48), l=(99, 58, 0, 0), ol=78, fc=3, det=6, kvs=2),
+        op(r=(99, 62, 40, 50), l=(99, 50, 0, 0), ol=74, fc=4, det=9, kvs=3),
+        op(r=(99, 66, 42, 52), l=(99, 42, 0, 0), ol=68, fc=6, det=5, kvs=3),
+        op(r=(99, 72, 46, 54), l=(99, 35, 0, 0), ol=62, fc=8, kvs=4)],
+        fb=2, lfs=42, lpmd=2, lfw=4, lpms=2)),
 ]
 
 

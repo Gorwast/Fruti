@@ -51,6 +51,12 @@ L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 
 def preset(name):
+    if name == "pt-sans":
+        d = FONTS.parent / "assets" / "fonts"       # PT Sans (ParaType, SIL OFL 1.1): 2009 Frutiger-inspired humanist sans
+        reg, bold = str(d / "PTSans-Regular.ttf"), str(d / "PTSans-Bold.ttf")
+        return [("S", reg, 12, (32, 126), EXTRAS, 0.0, PHASES),
+                ("M", bold, 15, (32, 126), EXTRAS, -0.01, PHASES),
+                ("L", bold, 28, (32, 32), [ord(c) for c in L_CHARS[1:]], -0.01, PHASES_L)]
     if name == "inter-tight":
         v = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf")   # SIL OFL 1.1, Google Fonts
         return [("S", v + "@400", 12, (32, 126), EXTRAS, 0.0, PHASES),
@@ -165,6 +171,25 @@ def emit(face, tracking, gamma, kern_min):
     name, font, px, (first, last), extras, ftrack, phases = face
     chars = [chr(c) for c in range(first, last + 1)] + [chr(c) for c in extras]
     r = ar.raster_font(font, px, chars, tracking if ftrack is None else ftrack, gamma, True, kern_min, phases)
+    # Trim excess top leading on PT Sans so line heights & baselines match Felucca's exact layout boxes
+    if "PTSans" in os.path.basename(font) and r["asc"] > px:
+        shift = r["asc"] - px
+        r["asc"] -= shift
+        r["h"] = r["asc"] + (3 if px <= 12 else 4 if px <= 15 else 7)
+        for ch in chars:
+            adv16, ph = r["glyphs"][ch]
+            new_ph = []
+            for bx, by, bw, bh, b in ph:
+                nby = max(0, by - shift)
+                max_bot = r["asc"] + 2 if (ch == "Q" and px <= 15) else r["h"]
+                nbh = bh if nby + bh <= max_bot else max(0, max_bot - nby)
+                if nbh != bh and bw > 0:
+                    nib = []
+                    for byte in b:
+                        nib += [byte >> 4, byte & 15]
+                    b = ar.pack(nib[:bw * nbh])
+                new_ph.append((bx, nby, bw, nbh, b))
+            r["glyphs"][ch] = (adv16, new_ph)
     data, table, lines = bytearray(), [], []
     for ch in chars:
         adv16, ph = r["glyphs"][ch]
@@ -231,7 +256,7 @@ def emit(face, tracking, gamma, kern_min):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
-    ap.add_argument("--preset", choices=["standin", "inter-tight"])
+    ap.add_argument("--preset", choices=["standin", "inter-tight", "pt-sans"])
     ap.add_argument("--face", action="append", default=[])
     ap.add_argument("--tracking", type=float, default=0.0, help="extra advance per glyph in em")
     ap.add_argument("--gamma", type=float, default=1.0, help="coverage curve; <1 thickens light-on-dark text")

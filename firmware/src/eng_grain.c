@@ -433,11 +433,11 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 
 static const preset_t GRAIN_PRESETS[] = {
-    /* name, {SRC, POS, SIZE, DENS, PTCH, SPRD, RAND, TONE}, {A D S R}, fenv, mono */
-    {"CLOUD PAD", {2, 50, 92, 88, 0, 40, 14, 100}, {70, 90, 120, 90}, 0, 0, FX(0, 40, 25, 85), PAT(5)},
-    {"GLITCH", {3, 64, 24, 112, 0, 100, 90, 127}, {0, 70, 100, 30}, 0, 0, FX(10, 0, 50, 25), PAT(4)},
-    {"FROZEN", {0, 40, 108, 72, 0, 0, 10, 92}, {50, 100, 127, 100}, 0, 0, FX(0, 30, 20, 95), PAT(5)},
-    {"SHIMMER", {0, 30, 70, 100, 12, 30, 24, 110}, {30, 90, 110, 90}, 0, 0, FX(0, 50, 40, 90), PAT(7)},
+    /* name, {SRC, POS, SIZE, DENS, PTCH, SPRD, RAND, TONE}, {A D S R}, fenv, mono (FRUTI Aero clouds) */
+    {"AQUA CLOUD", {2, 48, 96,  92,  0, 44, 16, 108}, {72, 92, 122,  96}, 0, 0, FX(0, 54, 34, 96), PAT(5)},
+    {"DEW MIST",   {0, 38, 110, 78,  0, 14, 12, 102}, {56, 98, 127, 104}, 0, 0, FX(0, 46, 28, 104), PAT(5)},
+    {"CRYSTAL FX", {0, 28, 72, 102, 12, 34, 24, 118}, {24, 90, 112,  94}, 0, 0, FX(0, 58, 46, 98), PAT(7)},
+    {"Y2K GLITCH", {3, 60, 26, 110,  0, 96, 84, 127}, { 0, 70, 100,  32}, 0, 0, FX(8, 16, 54, 34), PAT(4)},
 };
 
 static const engine_t ENG_GRAIN = {

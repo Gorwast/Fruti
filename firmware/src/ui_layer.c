@@ -903,7 +903,7 @@ enum { LS_OFF, LS_SEL, LS_HELD, LS_WAIT, LS_DIM, LS_MUTE };
 #define LS_ALT 0x10u
 static uint16_t lc_alt(void)
 {
-    return ux.raise == UI_BW_GREY && ux.dim == UI_BW_GREY ? T_RAISE : ux_mix(T_SURF, T_TEXT, ux.style ? 10 : 22);
+    return ux.raise == UI_BW_GREY && ux.dim == UI_BW_GREY ? T_RAISE : ux_mix(T_SURF, T_TEXT, ux.style == ST_LINE ? 10 : 22);
 }
 
 static uint16_t lc_fill(uint32_t st, uint16_t *ink)
@@ -932,7 +932,7 @@ static uint16_t lc_fill(uint32_t st, uint16_t *ink)
  * across the gap's corner, so they meet in a grid. Cells are 4 px apart from x 6, y 4. Returns the fill */
 static uint16_t lc_box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t fill)
 {
-    if (ux.style) {
+    if (ux.style == ST_LINE) {
         if (fill == T_RAISE)
             fill = T_SURF;
         if (x > 7)                                       /* (not the first column: x 6) */
@@ -1263,7 +1263,7 @@ static void draw_layer(void)
                eqa_sig() * 2654435761u;
     if (ui.force || sig != ui.layer_sig) {
         ui.layer_sig = sig;
-        cv_begin(240, H_GRAPH, T_BG);
+        cv_begin_y(240, H_GRAPH, T_BG, Y_GRAPH);
         cv_rrect(3, 0, 234, H_GRAPH, 5, T_SURF, T_BG);
         cv_bg = T_SURF;
         if (l == LAYER_FX)
@@ -1281,7 +1281,7 @@ static void draw_layer(void)
         cv_blit(0, Y_GRAPH);
     }
     if (ui.force) {                                     /* the footer: what the keys, knobs and buttons do */
-        cv_begin(240, H_FOOT, T_BG);
+        cv_begin_y(240, H_FOOT, T_BG, Y_FOOT);
         const khint_t *ft = l == LAYER_FX && fx_key_held() ? FX_KEY_FOOT : l == LAYER_FX && perf_latch_on ? FX_LATCH_FOOT :
                             l == LAYER_GLO && ui.lock == LAYER_GLO ? GLO_LOCK_FOOT : l == LAYER_SEQ && eu.on ? EU_FOOT :
                             LAYERS[l].foot;
