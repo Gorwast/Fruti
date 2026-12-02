@@ -130,7 +130,7 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 38, &AF_S, "Frutiger Aero synth for FM-1", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
-        cv_text(6, y + 82, &AF_S, "Based on Felucca v1.8.3", T_TEXT);
+        cv_text(6, y + 82, &AF_S, "Based on Felucca v1.8.4", T_TEXT);
         cv_text(6, y + 100, &AF_S, "H\xFCgelton Instruments", T_TEXT);
         cv_text(6, y + 118, &AF_S, "GPL-3.0-only", T_TEXT);
         cv_text(6, y + 138, &AF_S, "hugelton.github.io", T_MID);
